@@ -79,7 +79,8 @@ install commands in this README, idempotency of the update script, and `node --t
 
 `--online` is a separate step because the network is not a property of the tree: it compares every
 checksum with the published `.sha256` and checks that each asset exists. The `Packages` workflow
-installs the packages themselves, on every platform they support.
+installs the packages themselves, on every platform they support, and on `main` it waits for `CI` to
+pass, so a red gate does not start five installs.
 
 ## Links
 

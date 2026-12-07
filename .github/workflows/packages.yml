@@ -2,18 +2,16 @@
 # workflow that needs the network and the only one that can catch a release asset that was deleted,
 # a checksum that no longer matches, or an install step that only breaks on one architecture.
 #
-# The gate itself stays offline; this job is deliberately separate so a GitHub outage cannot make a
-# correct commit red.
+# It follows a green CI: a push whose gate is red must not start five installs. `workflow_run` is
+# how one workflow follows another, since `needs` cannot cross workflows. It stays a workflow of
+# its own so a Homebrew or Scoop outage cannot turn a correct commit's CI red.
 name: Packages
 
 on:
-  push:
+  workflow_run:
+    workflows: ["CI"]
+    types: [completed]
     branches: [main]
-    paths:
-      - "Formula/**"
-      - "bucket/**"
-      - "scripts/**"
-      - ".github/workflows/packages.yml"
   pull_request:
     paths:
       - "Formula/**"
@@ -34,8 +32,39 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  changed:
+    name: Did the manifests change?
+    # The event fires on every completed CI run, including the red ones; this is the condition that
+    # decides. A pull request already carries its `paths` filter, and a schedule or a manual run is
+    # always wanted.
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    outputs:
+      packages: ${{ steps.filter.outputs.packages }}
+    steps:
+      - name: Read the files the run changed
+        id: filter
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          set -euo pipefail
+          if [[ "${GITHUB_EVENT_NAME}" != "workflow_run" ]]; then
+            echo "packages=true" >> "${GITHUB_OUTPUT}"
+            exit 0
+          fi
+          files="$(gh api "repos/${GITHUB_REPOSITORY}/commits/${SHA}" --jq '.files[].filename')"
+          if grep -Eq '^(Formula/|bucket/|scripts/|\.github/workflows/packages\.yml)' <<< "${files}"; then
+            echo "packages=true" >> "${GITHUB_OUTPUT}"
+          else
+            echo "packages=false" >> "${GITHUB_OUTPUT}"
+          fi
+
   homebrew:
     name: Homebrew (${{ matrix.os }})
+    needs: changed
+    if: needs.changed.outputs.packages == 'true'
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -48,6 +77,8 @@ jobs:
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
 
       # The Linux images ship Homebrew but leave it off PATH. The macOS images have it on PATH.
       - name: Put Homebrew on PATH
@@ -66,10 +97,14 @@ jobs:
 
   scoop:
     name: Scoop (windows-latest)
+    needs: changed
+    if: needs.changed.outputs.packages == 'true'
     runs-on: windows-latest
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
 
       - name: Install Scoop
         shell: pwsh
