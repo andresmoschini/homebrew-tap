@@ -23,7 +23,7 @@
 
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
@@ -32,6 +32,12 @@ import { assetUrl, checksumUrl, manifestProblems, parseFormula, TARGETS } from "
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const NODE_TOOLING_STAMP = path.join(ROOT, "node_modules", ".tap-installed-lockfile.json");
+
+/** Every shell script the repository carries, so a new one is checked without touching the gate. */
+const SHELL_SCRIPTS = readdirSync(path.join(ROOT, "scripts"))
+  .filter((name) => name.endsWith(".sh"))
+  .sort()
+  .map((name) => `scripts/${name}`);
 
 /**
  * The wrapper package downloads this binary on first use, so `setup` warms it and the gate refuses
@@ -231,13 +237,8 @@ export const GATE = [
   nodeStep("markdownlint", "markdownlint-cli2", []),
   nodeStep("cspell", "cspell", ["--no-progress", "--gitignore", "--cache", "**"]),
   spawnStep("ruby", "ruby", ["-c", "Formula/monospace.rb"], ["ruby"]),
-  spawnStep(
-    "shellcheck",
-    "shellcheck",
-    ["--color=never", "scripts/update-monospace.sh"],
-    ["shellcheck"],
-  ),
-  spawnStep("shfmt", "shfmt", ["-d", "-i", "2", "-ci", "scripts/update-monospace.sh"], ["shfmt"]),
+  spawnStep("shellcheck", "shellcheck", ["--color=never", ...SHELL_SCRIPTS], ["shellcheck"]),
+  spawnStep("shfmt", "shfmt", ["-d", "-i", "2", "-ci", ...SHELL_SCRIPTS], ["shfmt"]),
   spawnStep("actionlint", "actionlint", [], ["actionlint"]),
   {
     name: "manifests",
