@@ -119,8 +119,12 @@ test("a formula description that is not the canonical one is refused", () => {
 
 test("a formula target that appears twice is refused", () => {
   const problems = problemsAfter((directory) => {
+    const { version } = currentRelease(directory);
     editFormula(directory, (text) =>
-      text.replace("monospace-v0.1.4-aarch64-apple-darwin", "monospace-v0.1.4-x86_64-apple-darwin"),
+      text.replace(
+        `monospace-v${version}-aarch64-apple-darwin`,
+        `monospace-v${version}-x86_64-apple-darwin`,
+      ),
     );
   });
 
@@ -129,11 +133,14 @@ test("a formula target that appears twice is refused", () => {
 });
 
 test("a formula version bumped without its assets is refused", () => {
+  let bumped;
   const problems = problemsAfter((directory) => {
-    editFormula(directory, (text) => text.replace('version "0.1.4"', 'version "0.1.5"'));
+    const { version } = currentRelease(directory);
+    bumped = version.replace(/\.(\d+)$/, (_, patch) => `.${Number(patch) + 1}`);
+    editFormula(directory, (text) => text.replace(`version "${version}"`, `version "${bumped}"`));
   });
 
-  assert.ok(includes(problems, "is not an asset of v0.1.5"), problems.join("\n"));
+  assert.ok(includes(problems, `is not an asset of v${bumped}`), problems.join("\n"));
 });
 
 test("an asset with no sha256 is refused", () => {
@@ -156,10 +163,11 @@ test("a placeholder checksum is refused", () => {
 
 test("a formula that carries the Windows archive is refused", () => {
   const problems = problemsAfter((directory) => {
+    const { version } = currentRelease(directory);
     editFormula(directory, (text) =>
       text.replace(
-        "monospace-v0.1.4-aarch64-apple-darwin.tar.gz",
-        "monospace-v0.1.4-x86_64-pc-windows-msvc.zip",
+        `monospace-v${version}-aarch64-apple-darwin.tar.gz`,
+        `monospace-v${version}-x86_64-pc-windows-msvc.zip`,
       ),
     );
   });
