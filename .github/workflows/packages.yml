@@ -92,7 +92,9 @@ jobs:
       - name: Run the binary
         shell: pwsh
         run: |
-          $output = & monospace first-argument second-argument 2>&1
+          # Out-String, because `-notmatch` on an array filters its elements instead of testing
+          # the whole output: one line that did not match was enough to fail the step.
+          $output = (& monospace first-argument second-argument 2>&1 | Out-String)
           if ($LASTEXITCODE -ne 1) {
             throw "monospace exited with $LASTEXITCODE instead of rejecting the arguments"
           }
