@@ -101,6 +101,8 @@ jobs:
           if ($output -notmatch 'usage: monospace \[path\]') {
             throw "monospace did not print its usage line: $output"
           }
+          # The runner's wrapper exits with $LASTEXITCODE, which the rejected run left at 1.
+          exit 0
 
       - name: Uninstall
         if: always()
