@@ -1,0 +1,8 @@
+# Local tooling
+.freebuff/
+
+# Checksums downloaded while updating the manifests
+dist/
+
+# macOS
+.DS_Store

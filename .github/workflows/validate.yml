@@ -1,0 +1,31 @@
+# Checks that the two package manifests still parse and that no checksum is a placeholder. The
+# release workflow of andresmoschini/monospace updates them through scripts/update-monospace.sh, so
+# a placeholder that reaches main means an update ran without its `.sha256` files.
+name: Validate
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  manifests:
+    name: Validate the manifests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Check that the Scoop manifest is JSON
+        run: python3 -m json.tool bucket/monospace.json > /dev/null
+
+      - name: Check that the Homebrew formula parses
+        run: ruby -c Formula/monospace.rb
+
+      - name: Check that no checksum placeholder is left
+        run: |
+          if grep -RIn "REPLACE_WITH_SHA256" Formula bucket; then
+            echo "Run scripts/update-monospace.sh <version> to fill the checksums." >&2
+            exit 1
+          fi
