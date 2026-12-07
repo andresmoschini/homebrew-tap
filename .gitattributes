@@ -1,0 +1,34 @@
+# One rule decides line endings for everything Git considers text.
+#
+# On its own, text=auto normalizes to LF inside the repository but checks out with the platform
+# default, which is CRLF on Windows. eol=lf is what makes a fresh clone identical on every machine,
+# and it is load-bearing for the shell script: "#!/usr/bin/env bash" followed by a carriage return
+# is not an interpreter.
+#
+# Because this covers every path, per-type "text eol=lf" lines are redundant and are not listed.
+# Only genuine exceptions appear below.
+* text=auto eol=lf
+
+# The one place CRLF is correct: the Windows batch interpreter requires it.
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+# Files Git must not treat as text. "binary" is shorthand for "-text -diff".
+*.png   binary
+*.jpg   binary
+*.jpeg  binary
+*.gif   binary
+*.ico   binary
+*.webp  binary
+*.pdf   binary
+
+*.zip    binary
+*.tar    binary
+*.tar.gz binary
+*.tgz    binary
+*.7z     binary
+*.exe    binary
+
+# Diff drivers change how a change is displayed, not how it is stored.
+*.json diff=json
+*.md   diff=markdown

@@ -40,8 +40,8 @@ die() {
 # The extension of a target's asset, and the name of the archive it holds.
 asset_extension() {
   case "$1" in
-  x86_64-pc-windows-msvc) printf '%s' "zip" ;;
-  *) printf '%s' "tar.gz" ;;
+    x86_64-pc-windows-msvc) printf '%s' "zip" ;;
+    *) printf '%s' "tar.gz" ;;
   esac
 }
 
@@ -65,7 +65,8 @@ version="${1#v}"
 
 readonly version
 readonly source_dir="${2:-}"
-readonly root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+readonly root
 readonly formula="${root}/Formula/monospace.rb"
 readonly manifest="${root}/bucket/monospace.json"
 

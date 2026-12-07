@@ -1,0 +1,5 @@
+#!/usr/bin/env sh
+#
+# The same gate CI runs, so a commit that passes here passes there. `node tools/gate.mjs setup`
+# points Git at this directory with core.hooksPath.
+exec node tools/gate.mjs check

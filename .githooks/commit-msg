@@ -1,0 +1,8 @@
+#!/usr/bin/env sh
+#
+# commitlint, so the history stays readable. The types are the Conventional Commits ones:
+# `feat: ...`, `fix: ...`, `docs: ...`, `chore: ...`.
+#
+# The update bot's `monospace v0.1.5` commits bypass this hook because it runs locally only; the
+# release workflow commits them with an explicit message.
+exec node tools/gate.mjs commit-msg "$1"

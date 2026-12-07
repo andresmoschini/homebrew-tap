@@ -1,0 +1,12 @@
+# Installed and owned by npm.
+node_modules/
+
+# npm owns this file and rewrites it; formatting it would create churn on every install.
+package-lock.json
+
+# Local checksum downloads and the caches the gate keeps.
+dist/
+.cspellcache
+
+# Local agent state.
+.freebuff/

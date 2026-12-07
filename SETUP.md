@@ -104,8 +104,7 @@ taken, and asserts the usage line on stderr with exit code 1.
 ## 4. Create the token that lets the main repository update this one
 
 The release workflow of `andresmoschini/monospace` needs to push here, so it needs a token of its
-own. A fine-grained personal access token scoped to this repository is the narrowest one that
-works.
+own. A fine-grained personal access token scoped to this repository is the narrowest one that works.
 
 1. Open <https://github.com/settings/personal-access-tokens/new>.
 2. Set a name such as `homebrew-tap-updates` and an expiration you are willing to renew.
@@ -135,35 +134,46 @@ job already downloads every artifact into `dist/`, and the `.sha256` files are a
 script reads the checksums the release was just made with.
 
 ```yaml
-      - name: Check out the Homebrew and Scoop tap
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: andresmoschini/homebrew-tap
-          path: tap
-          token: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+- name: Check out the Homebrew and Scoop tap
+  uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+  with:
+    repository: andresmoschini/homebrew-tap
+    path: tap
+    token: ${{ secrets.HOMEBREW_TAP_TOKEN }}
 
-      - name: Update the tap manifests
-        shell: bash
-        run: tap/scripts/update-monospace.sh "${GITHUB_REF_NAME}" dist
+- name: Install the Node version the tap uses
+  uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+  with:
+    node-version-file: tap/.nvmrc
 
-      - name: Commit and push the tap
-        shell: bash
-        working-directory: tap
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add Formula/monospace.rb bucket/monospace.json
-          if git diff --cached --quiet; then
-            echo "The tap is already at ${GITHUB_REF_NAME}; nothing to commit."
-            exit 0
-          fi
-          git commit -m "monospace ${GITHUB_REF_NAME}"
-          git push origin HEAD:main
+- name: Update the tap manifests
+  shell: bash
+  run: tap/scripts/update-monospace.sh "${GITHUB_REF_NAME}" dist
+
+- name: Check the updated manifests against the release
+  shell: bash
+  run: node tap/tools/gate.mjs check --online manifests
+
+- name: Commit and push the tap
+  shell: bash
+  working-directory: tap
+  run: |
+    git config user.name "github-actions[bot]"
+    git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+    git add Formula/monospace.rb bucket/monospace.json
+    if git diff --cached --quiet; then
+      echo "The tap is already at ${GITHUB_REF_NAME}; nothing to commit."
+      exit 0
+    fi
+    git commit -m "monospace ${GITHUB_REF_NAME}"
+    git push origin HEAD:main
 ```
 
-The script accepts the tag with its `v` (`v0.1.5`) or without it (`0.1.5`), and it is idempotent:
-a re-run of the job on the same tag finds nothing to commit. Its second argument, `dist`, is read
-from the working directory of the step, which is the root of the main repository.
+The script accepts the tag with its `v` (`v0.1.5`) or without it (`0.1.5`), and it is idempotent: a
+re-run of the job on the same tag finds nothing to commit. Its second argument, `dist`, is read from
+the working directory of the step, which is the root of the main repository. The last check before
+the commit reads the tap's own `.nvmrc`, runs the `manifests` and `online` steps only, and fails the
+release rather than pushing a formula whose asset or checksum is not on the release page.
 
 ## 6. Announce the packages in the main project
 
@@ -183,14 +193,17 @@ Once step 3 works on each platform, add the commands where people look for them.
 
 ## Checklist
 
+- [ ] `node tools/gate.mjs check` passes locally.
+- [ ] The `CI` and `Packages` workflows are green on `main`.
 - [ ] `./scripts/update-monospace.sh 0.1.4` leaves both manifests unchanged.
 - [ ] The first commit is on `main` and the tree is clean.
 - [ ] The repository is public and pushed to `andresmoschini/homebrew-tap`.
 - [ ] `scoop install ./bucket/monospace.json` followed by `monospace` opens the editor.
 - [ ] `brew install andresmoschini/tap/monospace`, `brew test` and `brew audit --strict --online`
       pass on macOS and Linux.
-- [ ] `HOMEBREW_TAP_TOKEN` is set on `andresmoschini/monospace`, with `Contents: Read and write`
-      on this repository and nothing else.
-- [ ] The three steps of section 5 are in `release.yml`.
+- [ ] `HOMEBREW_TAP_TOKEN` is set on `andresmoschini/monospace`, with `Contents: Read and write` on
+      this repository and nothing else.
+- [ ] The steps of section 5, including `actions/setup-node` and the `--online` check, are in
+      `release.yml`.
 - [ ] A test release updates this repository without a manual pull request.
 - [ ] The install commands are in the main `README.md` and on the landing page.

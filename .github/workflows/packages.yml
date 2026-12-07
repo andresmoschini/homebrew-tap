@@ -1,0 +1,102 @@
+# Installs the packages the way a user would, on every platform they target. This is the only
+# workflow that needs the network and the only one that can catch a release asset that was deleted,
+# a checksum that no longer matches, or an install step that only breaks on one architecture.
+#
+# The gate itself stays offline; this job is deliberately separate so a GitHub outage cannot make a
+# correct commit red.
+name: Packages
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "Formula/**"
+      - "bucket/**"
+      - "scripts/**"
+      - ".github/workflows/packages.yml"
+  pull_request:
+    paths:
+      - "Formula/**"
+      - "bucket/**"
+      - "scripts/**"
+      - ".github/workflows/packages.yml"
+  schedule:
+    # Once a week, so a deleted release asset or an expired checksum is noticed even when the
+    # manifests do not change.
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  homebrew:
+    name: Homebrew (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os:
+          - macos-15
+          - macos-15-intel
+          - ubuntu-latest
+          - ubuntu-24.04-arm
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # The Linux images ship Homebrew but leave it off PATH. The macOS images have it on PATH.
+      - name: Put Homebrew on PATH
+        if: runner.os == 'Linux'
+        shell: bash
+        run: echo "/home/linuxbrew/.linuxbrew/bin" >> "${GITHUB_PATH}"
+
+      - name: Install, test and uninstall
+        shell: bash
+        run: |
+          brew untap andresmoschini/tap 2>/dev/null || true
+          brew tap andresmoschini/tap "${PWD}"
+          brew install andresmoschini/tap/monospace
+          brew test andresmoschini/tap/monospace
+          brew uninstall monospace
+
+  scoop:
+    name: Scoop (windows-latest)
+    runs-on: windows-latest
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install Scoop
+        shell: pwsh
+        run: |
+          if (-not (Get-Command scoop -ErrorAction SilentlyContinue)) {
+            Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force
+            Invoke-RestMethod -Uri https://get.scoop.sh | Invoke-Expression
+          }
+
+      - name: Install from the bucket
+        shell: pwsh
+        run: |
+          scoop bucket add andresmoschini "$env:GITHUB_WORKSPACE"
+          scoop install andresmoschini/monospace
+
+      - name: Run the binary
+        shell: pwsh
+        run: |
+          $output = & monospace first-argument second-argument 2>&1
+          if ($LASTEXITCODE -ne 1) {
+            throw "monospace exited with $LASTEXITCODE instead of rejecting the arguments"
+          }
+          if ($output -notmatch 'usage: monospace \[path\]') {
+            throw "monospace did not print its usage line: $output"
+          }
+
+      - name: Uninstall
+        if: always()
+        shell: pwsh
+        run: scoop uninstall monospace

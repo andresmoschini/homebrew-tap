@@ -1,0 +1,26 @@
+{
+  "version": "0.2",
+
+  // American English only. Accepting both dialects would let the two mix indefinitely, since a
+  // spell checker can reject a word but cannot tell which side of the Atlantic a document meant
+  // to be on.
+  "language": "en",
+
+  // Kept to the minimum that makes the repository clean. project-words.txt holds the domain
+  // words no dictionary has; "softwareTerms" covers the vocabulary this repository is made of.
+  "dictionaries": ["softwareTerms", "project-words"],
+  "dictionaryDefinitions": [{ "name": "project-words", "path": "./project-words.txt" }],
+
+  "useGitignore": true,
+  "ignorePaths": [
+    // Installed and owned by npm; full of hashes and package names.
+    "node_modules/**",
+    "package-lock.json",
+    // The dictionary itself: spell checking a list of deliberately unusual words is circular.
+    "project-words.txt",
+  ],
+
+  // The manifests are half checksums. A 64-digit hexadecimal string is not a word, and reading
+  // it as one produces a failure nobody can fix without breaking the checksum.
+  "ignoreRegExpList": ["EscapeCharacters", "/\\b[0-9a-f]{64}\\b/"],
+}
