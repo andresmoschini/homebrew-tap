@@ -8,6 +8,9 @@
 #
 # The runner image provides Node (from .nvmrc), Go, Ruby, bash and sudo. This installs shellcheck,
 # shfmt and actionlint, then the Node tooling from package-lock.json.
+#
+# The caller passes GITHUB_TOKEN: the editorconfig-checker wrapper reads it to download its binary,
+# and without it that download shares the anonymous release API rate limit of the runner's address.
 
 set -euo pipefail
 
