@@ -14,8 +14,8 @@
 # hexadecimal digest, which is how the release workflow of andresmoschini/monospace writes it.
 #
 # The script is idempotent: the same version and checksums always produce the same two files, so it
-# can be re-run after a partial update. It is meant for a manual run and for the `publish` job of
-# the release workflow in andresmoschini/monospace.
+# can be re-run after a partial update. It is meant for a manual run and for the `tap` job of the
+# release workflow in andresmoschini/monospace.
 
 set -euo pipefail
 

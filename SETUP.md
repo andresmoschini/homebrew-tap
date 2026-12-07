@@ -1,8 +1,8 @@
 # Setup
 
-Everything in this repository is written and committed locally, and the manifests already carry the
-real checksums of `v0.1.4`, so nothing below is a placeholder. What is left is publishing the
-repository and connecting it to the release workflow of the main project.
+The manifests carry the published checksums of the release they name, so nothing below is a
+placeholder. The repository is published at `andresmoschini/homebrew-tap`; sections 2, 4 and 6
+record how it was created and announced, and sections 1, 3 and 5 are how to check and update it.
 
 The commands are written for Git Bash on Windows (MINGW64), which is the shell this repository was
 prepared in. On macOS or Linux the paths change and the commands do not.
@@ -10,12 +10,13 @@ prepared in. On macOS or Linux the paths change and the commands do not.
 ## 1. Review the checksums
 
 The five SHA-256 values in `Formula/monospace.rb` and `bucket/monospace.json` are the published
-checksums of `v0.1.4`. The script re-reads them and rewrites both files, so running it changes
-nothing:
+checksums of the release those files name. The script re-reads them and rewrites both files, so
+running it changes nothing:
 
 ```sh
 cd /c/Users/amoschini/projects/monospace-homebrew-tap
-./scripts/update-monospace.sh 0.1.4
+version="$(sed -n 's/^  version "\([0-9.]*\)"$/\1/p' Formula/monospace.rb)"
+./scripts/update-monospace.sh "${version}"
 git diff --stat
 ```
 
@@ -24,26 +25,26 @@ in the files, download the checksums first and point the script at the directory
 
 ```sh
 mkdir -p dist
-gh release download v0.1.4 --repo andresmoschini/monospace \
+gh release download "v${version}" --repo andresmoschini/monospace \
   --pattern "*.sha256" --dir dist
-./scripts/update-monospace.sh v0.1.4 dist
+./scripts/update-monospace.sh "v${version}" dist
 ```
 
 To check the archives themselves, download one beside its `.sha256` file and let `sha256sum` read
 it:
 
 ```sh
-gh release download v0.1.4 --repo andresmoschini/monospace \
-  --pattern "monospace-v0.1.4-x86_64-pc-windows-msvc.zip*" --dir dist
-(cd dist && sha256sum -c monospace-v0.1.4-x86_64-pc-windows-msvc.zip.sha256)
+gh release download "v${version}" --repo andresmoschini/monospace \
+  --pattern "monospace-v${version}-x86_64-pc-windows-msvc.zip*" --dir dist
+(cd dist && sha256sum -c "monospace-v${version}-x86_64-pc-windows-msvc.zip.sha256")
 ```
 
 `dist/` is ignored by git. Delete it when you are done.
 
 ## 2. Publish the repository
 
-The repository exists locally with a first commit on `main` and no remote. Create the public
-repository, attach it as `origin` and push:
+The repository is published at `andresmoschini/homebrew-tap`. These are the commands that created
+it, if it ever has to be rebuilt from scratch:
 
 ```sh
 cd /c/Users/amoschini/projects/monospace-homebrew-tap
@@ -128,52 +129,16 @@ gh secret list --repo andresmoschini/monospace
 
 ## 5. Update the tap from every release
 
-Add the following steps at the end of the `publish` job in
-`andresmoschini/monospace/.github/workflows/release.yml`, after the `Create the release` step. The
-job already downloads every artifact into `dist/`, and the `.sha256` files are among them, so the
-script reads the checksums the release was just made with.
+The `tap` job of `andresmoschini/monospace/.github/workflows/release.yml` does this on every tag: it
+checks this repository out with `HOMEBREW_TAP_TOKEN`, rewrites both manifests from the checksums the
+release just published, runs the whole gate with `--online`, and pushes the commit. It is a job of
+its own rather than a step of `publish`, so a tap failure does not withhold crates.io.
 
-```yaml
-- name: Check out the Homebrew and Scoop tap
-  uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-  with:
-    repository: andresmoschini/homebrew-tap
-    path: tap
-    token: ${{ secrets.HOMEBREW_TAP_TOKEN }}
-
-- name: Install the Node version the tap uses
-  uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-  with:
-    node-version-file: tap/.nvmrc
-
-- name: Update the tap manifests
-  shell: bash
-  run: tap/scripts/update-monospace.sh "${GITHUB_REF_NAME}" dist
-
-- name: Check the updated manifests against the release
-  shell: bash
-  run: node tap/tools/gate.mjs check --online manifests
-
-- name: Commit and push the tap
-  shell: bash
-  working-directory: tap
-  run: |
-    git config user.name "github-actions[bot]"
-    git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-    git add Formula/monospace.rb bucket/monospace.json
-    if git diff --cached --quiet; then
-      echo "The tap is already at ${GITHUB_REF_NAME}; nothing to commit."
-      exit 0
-    fi
-    git commit -m "monospace ${GITHUB_REF_NAME}"
-    git push origin HEAD:main
-```
-
-The script accepts the tag with its `v` (`v0.1.5`) or without it (`0.1.5`), and it is idempotent: a
-re-run of the job on the same tag finds nothing to commit. Its second argument, `dist`, is read from
-the working directory of the step, which is the root of the main repository. The last check before
-the commit reads the tap's own `.nvmrc`, runs the `manifests` and `online` steps only, and fails the
-release rather than pushing a formula whose asset or checksum is not on the release page.
+The script accepts the tag with or without the leading `v`, and it is idempotent: a re-run of the
+job on the same tag finds nothing to commit. Its second argument, `dist`, is read from the working
+directory of the step, which is the root of the main repository. The gate runs in the checked-out
+tap with the tools `scripts/setup-gate.sh` installs, the same script the tap's CI calls, so the
+commit that is pushed is one the tap's own `CI` would pass.
 
 ## 6. Announce the packages in the main project
 
@@ -195,7 +160,7 @@ Once step 3 works on each platform, add the commands where people look for them.
 
 - [ ] `node tools/gate.mjs check` passes locally.
 - [ ] The `CI` and `Packages` workflows are green on `main`.
-- [ ] `./scripts/update-monospace.sh 0.1.4` leaves both manifests unchanged.
+- [ ] The idempotency command in section 1 leaves both manifests unchanged.
 - [ ] The first commit is on `main` and the tree is clean.
 - [ ] The repository is public and pushed to `andresmoschini/homebrew-tap`.
 - [ ] `scoop install ./bucket/monospace.json` followed by `monospace` opens the editor.
@@ -203,7 +168,6 @@ Once step 3 works on each platform, add the commands where people look for them.
       pass on macOS and Linux.
 - [ ] `HOMEBREW_TAP_TOKEN` is set on `andresmoschini/monospace`, with `Contents: Read and write` on
       this repository and nothing else.
-- [ ] The steps of section 5, including `actions/setup-node` and the `--online` check, are in
-      `release.yml`.
+- [ ] The `tap` job of section 5 is in `release.yml` and runs the whole gate with `--online`.
 - [ ] A test release updates this repository without a manual pull request.
 - [ ] The install commands are in the main `README.md` and on the landing page.
