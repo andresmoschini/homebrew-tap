@@ -28,7 +28,7 @@ export function temporaryTree() {
 
 export function temporaryReadmeTree() {
   const directory = mkdtempSync(path.join(os.tmpdir(), "monospace-tap-readme-"));
-  for (const name of ["README.md", "SETUP.md", "LICENSE"]) {
+  for (const name of ["README.md", "SETUP.md", "LICENSE", "AGENTS.md"]) {
     cpSync(path.join(ROOT, name), path.join(directory, name));
   }
   return directory;

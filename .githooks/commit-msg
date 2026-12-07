@@ -3,6 +3,10 @@
 # commitlint, so the history stays readable. The types are the Conventional Commits ones:
 # `feat: ...`, `fix: ...`, `docs: ...`, `chore: ...`.
 #
+# The gate also stamps which agent session produced the commit, as a trailer, before it lints. It
+# reads the id from the environment the harness exports, and stamps nothing when there is none;
+# `AGENTS.md` lists the variables and the trailer keys.
+#
 # The update bot's `monospace v0.1.5` commits bypass this hook because it runs locally only; the
 # release workflow commits them with an explicit message.
 exec node tools/gate.mjs commit-msg "$1"

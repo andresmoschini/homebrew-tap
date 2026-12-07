@@ -58,7 +58,10 @@ node tools/gate.mjs setup
 This runs `npm ci`, downloads the binary that the `editorconfig-checker` wrapper fetches on first
 use, writes the stamp that ties `node_modules` to `package-lock.json`, and points Git at
 `.githooks`, so the pre-commit and commit-msg hooks run. Setup needs the network once; `check` does
-not. An OpenCode session installs the same hooks when it starts.
+not. A session installs the same hooks when it starts, whichever harness it is — Claude Code through
+`.claude/settings.json`, Antigravity through `.agents/hooks.json`, OpenCode through its plugin — and
+a commit made from one records the session id as a trailer. [`AGENTS.md`](AGENTS.md) has the
+details.
 
 ### Checks
 

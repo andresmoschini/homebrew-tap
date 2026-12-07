@@ -395,6 +395,89 @@ async function onlineProblems() {
 }
 
 // ---------------------------------------------------------------------------
+// The session trailer
+// ---------------------------------------------------------------------------
+
+/**
+ * The trailer each client's session id becomes, the variable it arrives in, and the shape of an id.
+ *
+ * Three clients, three variables, three trailer keys, because no client's id can resume another:
+ * one key whose shape depended on the client would make a commit's provenance unreadable after the
+ * fact. Claude Code exports `CLAUDE_CODE_SESSION_ID` and Antigravity exports
+ * `ANTIGRAVITY_CONVERSATION_ID` into the environment of their shell tools. OpenCode exports nothing
+ * of the kind - measured, not assumed: the only `OPENCODE_*` variable in a session's environment is
+ * `OPENCODE_TERMINAL` - so `.opencode/plugins/session-trailer.js` captures the id and injects
+ * `MONOSPACE_TAP_SESSION_ID` into the shells the agent spawns. `git commit` runs as a child of that
+ * shell and this gate as a child of git, so in all three cases the value is inherited and is always
+ * the session that is committing. Reading it from a transcript file instead would be a guess:
+ * several sessions can be open on one checkout, and "the newest transcript" is not the same thing
+ * as "the one committing".
+ *
+ * The ids have two shapes: a Claude Code or Antigravity id is a UUID, and an OpenCode id is `ses_`
+ * followed by more alphanumerics, never a UUID. Validating OpenCode against the UUID pattern
+ * therefore stamps nothing at all from that harness, silently. The prefix is the whole guard and the
+ * width is deliberately not pinned: an exact length would be a claim about OpenCode's internal id
+ * scheme, which this repository does not control, and a change to it would stop the stamping
+ * silently - one release away.
+ */
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+const SESSION_TRAILERS = [
+  { variable: "CLAUDE_CODE_SESSION_ID", key: "Claude-Resume", pattern: UUID },
+  { variable: "MONOSPACE_TAP_SESSION_ID", key: "OpenCode-Session", pattern: /^ses_?[A-Za-z0-9]*$/ },
+  { variable: "ANTIGRAVITY_CONVERSATION_ID", key: "Antigravity-Conversation", pattern: UUID },
+];
+
+/** The trailers the environment calls for, in the order they are written. */
+export function sessionTrailers(environment = process.env) {
+  return SESSION_TRAILERS.flatMap(({ variable, key, pattern }) => {
+    const value = environment[variable];
+    return typeof value === "string" && pattern.test(value) ? [{ key, value }] : [];
+  });
+}
+
+/**
+ * Writes the trailers with `git interpret-trailers`, which owns the blank line before them.
+ *
+ * A trailer rather than a free-standing line: a line that is not a trailer at the end of a message
+ * invalidates the entire block, and `git interpret-trailers --parse` then reports none at all.
+ *
+ * `--if-exists doNothing` keeps `git commit --amend` idempotent, and keeps the session that first
+ * wrote the commit rather than the one that touched it last.
+ *
+ * Failures are returned rather than thrown. When the variable is absent or malformed nothing is
+ * stamped and the commit proceeds; a commit with no session trailer is fine, one carrying somebody
+ * else's is not, and a commit that fails over this is worse than either.
+ */
+export function stampSessionTrailers(file, environment = process.env) {
+  const problems = [];
+
+  for (const { key, value } of sessionTrailers(environment)) {
+    const result = spawnSync(
+      "git",
+      [
+        "interpret-trailers",
+        "--in-place",
+        "--if-exists",
+        "doNothing",
+        "--trailer",
+        `${key}: ${value}`,
+        file,
+      ],
+      { cwd: ROOT, encoding: "utf8" },
+    );
+    if (result.error) {
+      problems.push(`could not stamp ${key}: ${result.error.message}`);
+    } else if (result.status !== 0) {
+      const detail = (result.stderr ?? "").trim();
+      problems.push(`could not stamp ${key}${detail === "" ? "" : `: ${detail}`}`);
+    }
+  }
+
+  return problems;
+}
+
+// ---------------------------------------------------------------------------
 // Commands
 // ---------------------------------------------------------------------------
 
@@ -594,6 +677,13 @@ function runCommitMsg(file) {
   if (problems.length > 0) {
     console.error(problems.join("\n"));
     return 1;
+  }
+
+  // The stamp comes before the lint, so what commitlint validates is what will be committed. A
+  // stamp that fails is a warning: the commit's contents are still checked, and losing the trailer
+  // is the smaller loss.
+  for (const warning of stampSessionTrailers(file)) {
+    console.warn(`commit-msg: ${warning}`);
   }
 
   const lint = runNodeTool("@commitlint/cli", ["--edit", file]);
