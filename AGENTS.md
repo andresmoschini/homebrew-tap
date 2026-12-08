@@ -59,9 +59,12 @@ knowing exist:
   flag and `Packages` is a separate workflow, not a step of `check`.
 - **The toolchain is pinned.** Node comes from `.nvmrc`, and every npm dependency is pinned exactly
   with `package-lock.json`. `setup` writes the stamp that ties `node_modules` to the lockfile.
-- **`git commit --no-verify` is never used.** When the hook fails, fix the cause or stop and report.
-  A bypassed gate is worse than no gate, because the log then claims a green history that was never
-  checked.
+- **`git commit --no-verify` is never used by hand.** When the hook fails, fix the cause or stop and
+  report. A bypassed gate is worse than no gate, because the log then claims a green history that
+  was never checked. The one caller that passes the flag is the `tap` job of the release workflow in
+  `andresmoschini/monospace`, which runs the whole gate with `--online` on the same tree one step
+  earlier, so the hook would repeat a check that just passed; this repository's CI runs it again on
+  the push.
 
 ## Habits the gate cannot check
 
