@@ -26,6 +26,9 @@ on:
 
 permissions:
   contents: read
+  # The `changed` job asks GitHub what range the push covered, and the answer is on the check suite
+  # that same push created. Nothing here writes anything.
+  checks: read
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -48,13 +51,36 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           SHA: ${{ github.event.workflow_run.head_sha }}
+          SUITE: ${{ github.event.workflow_run.check_suite_id }}
         run: |
           set -euo pipefail
           if [[ "${GITHUB_EVENT_NAME}" != "workflow_run" ]]; then
             echo "packages=true" >> "${GITHUB_OUTPUT}"
             exit 0
           fi
-          files="$(gh api "repos/${GITHUB_REPOSITORY}/commits/${SHA}" --jq '.files[].filename')"
+          # `workflow_run` names where a push landed, not where it started, so asking for the head
+          # commit's files would hide a manifest touched earlier in the same push: a push that ends
+          # with a docs commit would skip the installs. The check suite GitHub created for that
+          # push carries the commit it started from, and the compare below reads the whole range.
+          if [[ -z "${SUITE}" ]]; then
+            # A payload without the suite id cannot name a range. Running the installs is the
+            # answer that cannot skip one.
+            echo "packages=true" >> "${GITHUB_OUTPUT}"
+            exit 0
+          fi
+          before="$(gh api "repos/${GITHUB_REPOSITORY}/check-suites/${SUITE}" --jq '.before')"
+          if [[ -z "${before}" || "${before}" =~ ^0+$ ]]; then
+            # The first push to a branch has nothing behind it to compare against.
+            echo "packages=true" >> "${GITHUB_OUTPUT}"
+            exit 0
+          fi
+          if ! files="$(gh api \
+            "repos/${GITHUB_REPOSITORY}/compare/${before}...${SHA}" --jq '.files[].filename')"; then
+            # A rewritten history leaves no comparable range, and a truncated one still names the
+            # files it did compare.
+            echo "packages=true" >> "${GITHUB_OUTPUT}"
+            exit 0
+          fi
           if grep -Eq '^(Formula/|bucket/|scripts/|\.github/workflows/packages\.yml)' <<< "${files}"; then
             echo "packages=true" >> "${GITHUB_OUTPUT}"
           else
@@ -91,6 +117,11 @@ jobs:
         run: |
           brew untap andresmoschini/tap 2>/dev/null || true
           brew tap andresmoschini/tap "${PWD}"
+          # `brew style` reads the formula as Ruby, and `brew audit` reads it as a Homebrew
+          # formula: this repository writes it by hand, so both are checked on every platform it
+          # installs on instead of on one developer's machine.
+          brew style andresmoschini/tap
+          brew audit --strict andresmoschini/tap/monospace
           brew install andresmoschini/tap/monospace
           brew test andresmoschini/tap/monospace
           brew uninstall monospace
