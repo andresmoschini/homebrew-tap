@@ -1,19 +1,10 @@
 // Checks the gate owns because no external tool performs them.
 //
 // Each check returns the problems it found, one line per problem. An empty array means the check
-// passed. Nothing here writes to the repository except `fixEol`, which is the one repair the gate
-// can make without a judgement call, and nothing here needs the network.
+// passed. Nothing here writes to the repository, and nothing here needs the network.
 
 import { spawnSync } from "node:child_process";
-import {
-  cpSync,
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
@@ -31,95 +22,6 @@ import {
   TAP_SHORT,
   targetOfAssetUrl,
 } from "./manifests.mjs";
-
-const WINDOWS_TARGET = "x86_64-pc-windows-msvc";
-
-// ---------------------------------------------------------------------------
-// Line endings
-// ---------------------------------------------------------------------------
-
-/** Git's line-ending records for every file the gate can see: tracked and untracked, not ignored. */
-export function eolRecords(root) {
-  const result = spawnSync(
-    "git",
-    ["-C", root, "ls-files", "--eol", "-z", "--cached", "--others", "--exclude-standard"],
-    { encoding: "utf8" },
-  );
-  if (result.error) {
-    throw new Error(`could not run git: ${result.error.message}`);
-  }
-  if (result.status !== 0) {
-    throw new Error(`git ls-files --eol failed: ${(result.stderr ?? "").trim()}`);
-  }
-  return result.stdout.split("\0").filter(Boolean);
-}
-
-function workingTreeEnding(meta) {
-  const match = /\bw\/(\S+)/.exec(meta);
-  return match === null ? null : match[1];
-}
-
-/** Every text file Git sees with CRLF or mixed endings in the working tree. */
-export function eolProblems(records) {
-  const problems = [];
-
-  for (const record of records) {
-    const tab = record.indexOf("\t");
-    if (tab === -1) {
-      continue;
-    }
-    const file = record.slice(tab + 1);
-    if (file.endsWith(".bat") || file.endsWith(".cmd")) {
-      continue;
-    }
-    const working = workingTreeEnding(record.slice(0, tab));
-    if (working === "crlf" || working === "mixed") {
-      problems.push(
-        `${file}: working tree line endings are ${working.toUpperCase()}; the repository uses LF`,
-      );
-    }
-  }
-
-  return problems;
-}
-
-export function checkEol(root) {
-  try {
-    return eolProblems(eolRecords(root));
-  } catch (error) {
-    return [error.message];
-  }
-}
-
-/** Rewrites CRLF and mixed endings to LF, then returns whatever still fails. */
-export function fixEol(root) {
-  let records;
-  try {
-    records = eolRecords(root);
-  } catch (error) {
-    return [error.message];
-  }
-
-  for (const record of records) {
-    const tab = record.indexOf("\t");
-    if (tab === -1) {
-      continue;
-    }
-    const file = record.slice(tab + 1);
-    if (file.endsWith(".bat") || file.endsWith(".cmd")) {
-      continue;
-    }
-    const working = workingTreeEnding(record.slice(0, tab));
-    if (working !== "crlf" && working !== "mixed") {
-      continue;
-    }
-    const target = path.join(root, file);
-    const content = readFileSync(target, "utf8");
-    writeFileSync(target, content.replace(/\r\n/g, "\n").replace(/\r/g, "\n"));
-  }
-
-  return checkEol(root);
-}
 
 // ---------------------------------------------------------------------------
 // README
@@ -187,39 +89,11 @@ export function readmeProblems(root) {
 }
 
 // ---------------------------------------------------------------------------
-// The update script
+// The updater
 // ---------------------------------------------------------------------------
 
-const WINDOWS_BASH = [
-  "C:\\Program Files\\Git\\bin\\bash.exe",
-  "C:\\Program Files (x86)\\Git\\bin\\bash.exe",
-];
-
-/** The bash that can run the update script, or null when there is none on this machine. */
-export function resolveBash() {
-  const candidates = [];
-  if (process.env.GATE_BASH) {
-    candidates.push(process.env.GATE_BASH);
-  }
-  if (process.platform === "win32") {
-    // Prefer Git Bash over a `bash` on PATH that may be WSL, which cannot read a Windows path.
-    candidates.push(...WINDOWS_BASH, "bash");
-  } else {
-    candidates.push("bash");
-  }
-
-  for (const candidate of candidates) {
-    const probe = spawnSync(candidate, ["--version"], { stdio: "ignore" });
-    if (!probe.error && probe.status === 0) {
-      return candidate;
-    }
-  }
-
-  return null;
-}
-
-function runScript(bash, directory, arguments_) {
-  return spawnSync(bash, [path.join(directory, "scripts", "update-monospace.sh"), ...arguments_], {
+function runScript(directory, arguments_) {
+  return spawnSync(process.execPath, [path.join(directory, SCRIPT_PATH), ...arguments_], {
     cwd: directory,
     encoding: "utf8",
   });
@@ -250,19 +124,15 @@ function outputs(directory) {
 }
 
 /**
- * Runs the update script against a copy of the current tree, with the checksums the manifests
- * already carry, and requires every byte to come back unchanged.
+ * Runs the updater against a copy of the current tree, with the checksums the manifests already
+ * carry, and requires every byte to come back unchanged.
  *
- * This is the one check that exercises the real script instead of reading it. It is offline and
+ * This is the one check that exercises the real updater instead of reading it. It is offline and
  * side-effect free: the repository is copied into a temporary directory and the two manifests are
- * compared to the originals, so a failure names the file the script would have rewritten.
+ * compared to the originals, so a failure names the file the updater would have rewritten. Node
+ * runs the script, so the check needs nothing beyond the interpreter already running the gate.
  */
 export function idempotencyProblems(root) {
-  const bash = resolveBash();
-  if (bash === null) {
-    return ["`bash` was not found on PATH; the update script cannot be exercised"];
-  }
-
   let formulaText;
   let bucket;
   try {
@@ -274,7 +144,7 @@ export function idempotencyProblems(root) {
 
   const formula = parseFormula(formulaText);
   if (typeof formula.version !== "string" || !/^\d+\.\d+\.\d+$/.test(formula.version)) {
-    return [`${FORMULA_PATH}: the version cannot drive the script`];
+    return [`${FORMULA_PATH}: the version cannot drive the updater`];
   }
 
   const sums = new Map();
@@ -286,7 +156,7 @@ export function idempotencyProblems(root) {
   }
   const windowsHash = bucket?.architecture?.["64bit"]?.hash;
   if (typeof windowsHash === "string") {
-    sums.set(WINDOWS_TARGET, windowsHash);
+    sums.set("x86_64-pc-windows-msvc", windowsHash);
   }
   for (const entry of TARGETS) {
     if (!sums.has(entry.target)) {
@@ -296,7 +166,7 @@ export function idempotencyProblems(root) {
 
   const scratch = mkdtempSync(path.join(os.tmpdir(), "monospace-tap-gate-"));
   try {
-    for (const directory of ["scripts", "tools", "Formula", "bucket"]) {
+    for (const directory of ["tools", "Formula", "bucket"]) {
       cpSync(path.join(root, directory), path.join(scratch, directory), { recursive: true });
     }
 
@@ -310,7 +180,7 @@ export function idempotencyProblems(root) {
       );
     }
 
-    const first = runScript(bash, scratch, [formula.version, "sums"]);
+    const first = runScript(scratch, [formula.version, "sums"]);
     if (first.status !== 0) {
       return [scriptFailure(first)];
     }
@@ -326,7 +196,7 @@ export function idempotencyProblems(root) {
       }
     }
 
-    const second = runScript(bash, scratch, [formula.version, "sums"]);
+    const second = runScript(scratch, [formula.version, "sums"]);
     if (second.status !== 0) {
       return [scriptFailure(second)];
     }

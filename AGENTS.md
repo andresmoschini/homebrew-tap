@@ -9,24 +9,60 @@ nothing fails when it does; a name like "the table in `README.md`" keeps pointin
 
 ## What this repository is
 
-`Formula/monospace.rb`, `bucket/monospace.json` and the `scripts/` that rewrite them are the
-product. Both manifests install the pre-built binary of the same monospace release, and
-`scripts/update-monospace.sh` rewrites them from that release's published checksums. The gate and
-the tests exist to keep them honest. **The checksums are not values to edit by hand**: a wrong one
-is a broken install, and the script is what keeps both manifests on the same release.
+`Formula/monospace.rb`, `bucket/monospace.json`, and the Node modules in `tools/` that render and
+check them are the product. Both manifests install the pre-built binary of the same monospace
+release, and `tools/update-monospace.mjs` rewrites them from that release's published checksums. The
+gate and the tests exist to keep them honest. **The checksums are not values to edit by hand**: a
+wrong one is a broken install, and the updater is what keeps both manifests on the same release.
+
+## Who writes the commits
+
+Almost every commit here is created by the `tap` job of the release workflow in
+`andresmoschini/monospace`. On every tag that job:
+
+- checks this repository out with `HOMEBREW_TAP_TOKEN`;
+- runs `node tap/tools/update-monospace.mjs "${GITHUB_REF_NAME}" dist` from the root of the main
+  repository, so the checksums come from the release it just built;
+- runs `node tools/gate.mjs check --online` inside the `tap` checkout;
+- commits `chore(monospace): release <tag>` and pushes.
+
+Manual changes are rare: a documentation fix, an improvement to the gate or the updater, a workflow
+or dependency bump. When you make one, the precautions below matter more than usual because the
+gate is deliberately small.
 
 ## What a change is
 
-One focused commit at a time, in Conventional Commits. Which prefix to use follows from the change:
-`feat` and `fix` for the script's behavior, `docs`, `chore`, `test`, `ci` for the rest.
+One focused commit at a time, in Conventional Commits: `feat` and `fix` for behavior, `docs`,
+`chore`, `test` and `ci` for the rest. There is no `commit-msg` hook and no `commitlint`, so the
+convention is yours to keep.
 
 The pull request body is the record: fill every section of
 [`.github/pull_request_template.md`](.github/pull_request_template.md), and say which monospace
 release a manifest moves to. A change that only renews a checksum is not the place to also change
-the script, and a change to the script is not the place to also move the manifest.
+the updater, and an updater change is not the place to also move the manifest.
 
 There are no specs and no branch suffixes here: this repository has no behavior of its own beyond
 the files above, and a manifest that installs is the whole contract.
+
+## Manual edits: what the gate no longer checks
+
+The gate runs `ruby -c`, the manifest agreement check, the README check, the updater's idempotency,
+and `node --test tests`. It does not run Prettier, an end-of-line check, `editorconfig-checker`,
+`markdownlint`, `cspell`, `commitlint` or `actionlint`. Keep these by hand:
+
+- **Formatting.** Every file is UTF-8 with LF endings, two-space indentation, and a final newline.
+  `.gitattributes` and `.editorconfig` describe that, but nothing enforces it. The formula and the
+  bucket are deterministic output of `tools/update-monospace.mjs`, so regenerate them instead of
+  editing them; the `Packages` workflow runs `brew style` and `brew audit --strict` over the
+  formula.
+- **Prose.** Write clear English in Markdown, and check by hand any link outside `README.md` and
+  `SETUP.md`: the `readme` step only resolves links in those two files. Spell-check names and
+  jargon yourself.
+- **Commit messages.** Keep writing Conventional Commits even though no hook validates them.
+- **Workflows.** Review any change under `.github/workflows/` with extra care: YAML syntax, action
+  SHAs pinned beside a version comment, the permissions each job needs, and the pair of
+  `pull_request.paths` and the `changed` regex in `packages.yml`, which must watch the same files.
+  There is no `actionlint`.
 
 ## Commands
 
@@ -34,8 +70,7 @@ the files above, and a manifest that installs is the whole contract.
 node tools/gate.mjs check             # the whole gate, offline
 node tools/gate.mjs check manifests   # only the named steps
 node tools/gate.mjs check --online    # also compare with the published release
-node tools/gate.mjs fix               # every fixer that can repair what it finds
-node tools/gate.mjs setup             # npm ci, the editorconfig binary, core.hooksPath
+node tools/gate.mjs setup             # check .nvmrc and set core.hooksPath
 node tools/gate.mjs help
 ```
 
@@ -57,52 +92,33 @@ knowing exist:
   locally and passing in CI stop meaning the same thing.
 - **The gate is offline by default.** The network is not a property of the tree, so `--online` is a
   flag and `Packages` is a separate workflow, not a step of `check`.
-- **The toolchain is pinned.** Node comes from `.nvmrc`, and every npm dependency is pinned exactly
-  with `package-lock.json`. `setup` writes the stamp that ties `node_modules` to the lockfile.
-- **`git commit --no-verify` is never used by hand.** When the hook fails, fix the cause or stop and
-  report. A bypassed gate is worse than no gate, because the log then claims a green history that
-  was never checked. The one caller that passes the flag is the `tap` job of the release workflow in
-  `andresmoschini/monospace`, which runs the whole gate with `--online` on the same tree one step
-  earlier, so the hook would repeat a check that just passed; this repository's CI runs it again on
-  the push.
+- **The toolchain is pinned.** Node comes from `.nvmrc`. The gate and the updater use only the
+  standard library, so there is no npm dependency and no lockfile to install.
+- **`git commit --no-verify` is never used, by hand or by the `tap` job.** When the hook fails, fix
+  the cause or stop and report. A bypassed gate is worse than no gate, because the log then claims a
+  green history that was never checked. Manual commits run the `pre-commit` hook; the `tap` job
+  never configures hooks in its fresh checkout but runs the whole gate with `--online` on the same
+  tree one step earlier, and this repository's CI runs it again on the push.
 
 ## Habits the gate cannot check
 
 - **Say it in the first paragraph when the code and a document disagree.** Do not reconcile
   silently, and do not change one to match the other without asking which of the two is wrong.
-- **A claim is measured before it is written.** The update script is run and its diff read; the
-  checksum is compared with the release page; behavior is observed, then recorded.
+- **A claim is measured before it is written.** The updater is run and its diff read; the checksum
+  is compared with the release page; behavior is observed, then recorded.
 
 ## Harness integrations
 
-`.opencode/plugins/` holds the two OpenCode plugins nothing in the gate can execute:
-`install-git-hooks.js` sets `core.hooksPath`, and `session-trailer.js` carries the session id.
+`.opencode/plugins/install-git-hooks.js` sets `core.hooksPath` at the start of an OpenCode session.
 `.claude/settings.json` configures Claude Code and `.agents/hooks.json` configures Antigravity; both
-install the same hooks at session start.
+install the same `pre-commit` hook at session start. `pre-commit` is the only hook, and it runs
+`node tools/gate.mjs check`.
 
 - **A missing log line is usually not the API moving.** A plugin that cannot resolve an import dies
-  before its `setup` runs. A default export carrying `id` and `setup` is the whole contract, and a
-  local plugin's bare imports resolve from this project's `node_modules`.
+  before its `setup` runs. A default export carrying `id` and `setup` is the whole contract, and
+  `install-git-hooks.js` deliberately imports nothing so there is no resolution to fail.
 - **A reload unloads a plugin without warning.** Anything that checks out these files, a rebase
-  among them, drops them until they load again, and a session that loses `session-trailer.js` loses
-  the variable with it.
-- **The trailer key differs by client and `commit-msg` reads all three.** Claude Code exports
-  `CLAUDE_CODE_SESSION_ID`, Antigravity exports `ANTIGRAVITY_CONVERSATION_ID`, and OpenCode exports
-  nothing of the kind, so the plugin injects `MONOSPACE_TAP_SESSION_ID` into the shells it spawns. A
-  commit made outside an agent shell correctly carries none.
-- **`Claude-Session` is not ours.** Claude Code writes that one itself when Remote Control is on,
-  carrying a browser URL. It is a different handle on the same conversation, so it gets its own key
-  rather than sharing `Claude-Resume`.
-
-List the trailers of a commit with:
-
-```sh
-git log -1 --format='%(trailers)'
-```
-
-**They are a convenience, not a record.** Transcripts live outside the repository and do not survive
-a new machine, so the reasoning that matters belongs in the commit body or the pull request. If a
-commit body only makes sense with the transcript open, the body is wrong.
+  among them, drops them until they load again.
 
 ## Running a session
 
@@ -110,16 +126,16 @@ Every call re-reads the whole context, so a session costs its length squared. Fo
 
 - **Read the part, not the file.** Take a line range, or search with context. `tools/gate.mjs` is
   long enough that opening it whole is a decision.
-- **Run `fix` before `check`**, and iterate with the named steps, `node --test tests` and the test
-  files while the change is moving.
+- **Iterate with the named steps**, `node --test tests` and the test files while the change is
+  moving, and reserve the whole gate for the commit.
 - **Do not poll background tasks.** Stop tool calls and let the harness wake the session when the
   command finishes.
 - **Keep sessions scoped.** One session per distinct task; start a new one when the scope changes.
 
 ## Known gaps
 
-- **`commitlint` is not in the gate.** It runs from the `commit-msg` hook, so a commit made where
-  the hooks are not installed gets no convention check, and CI does not catch it either.
+- **Conventional Commits are not enforced.** There is no `commit-msg` hook and no `commitlint`, so a
+  commit made anywhere gets no convention check, and CI does not catch it either.
 - **The hooks are installed by a session or by `setup`.** A plain terminal in a clone where neither
   has run commits with no hooks at all, and nothing says so. Check yours with
   `git config core.hooksPath`; CI is the boundary that holds regardless.
@@ -127,6 +143,8 @@ Every call re-reads the whole context, so a session costs its length squared. Fo
   after `git add -p`, it verifies files that are not exactly the ones being committed. Stashing to
   close that gap risks losing work, which is the worse failure.
 - **Only `README.md` and `SETUP.md` have their links checked.** The `readme` step resolves every
-  local link in those two files, and markdownlint checks an anchor against the headings of the same
-  file; a link in `AGENTS.md` or any other document that points at a missing file passes. Fixing the
-  links a change creates is part of writing the change.
+  local link in those two files; a link in `AGENTS.md` or any other document that points at a
+  missing file passes, and no Markdown linter checks anchors or structure.
+- **Formatting, spelling and workflow syntax are by hand.** No Prettier, end-of-line, EditorConfig,
+  markdownlint, cspell or actionlint step runs, so a CRLF file, a typo or a malformed workflow
+  reaches CI unless the author caught it.

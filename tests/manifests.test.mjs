@@ -2,12 +2,20 @@
 // while both still parse, and every one of them has to be reported.
 
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import test from "node:test";
 
-import { eolProblems, readmeProblems } from "../tools/checks.mjs";
-import { manifestProblems } from "../tools/manifests.mjs";
+import { readmeProblems } from "../tools/checks.mjs";
+import {
+  assetUrl,
+  BUCKET_PATH,
+  FORMULA_PATH,
+  manifestProblems,
+  renderFormula,
+  updateScoopManifest,
+} from "../tools/manifests.mjs";
 import {
   currentRelease,
   discard,
@@ -256,15 +264,6 @@ test("a formula that carries the Windows archive is refused", () => {
   assert.ok(includes(problems, "belongs in the Scoop bucket"), problems.join("\n"));
 });
 
-test("a script that lost a target is refused", () => {
-  const problems = problemsAfter((directory) => {
-    const file = path.join(directory, "scripts/update-monospace.sh");
-    writeFileSync(file, readFileSync(file, "utf8").replace('  "aarch64-unknown-linux-gnu"\n', ""));
-  });
-
-  assert.ok(includes(problems, "targets are"), problems.join("\n"));
-});
-
 test("a README without the install commands is refused", () => {
   const directory = temporaryReadmeTree();
   try {
@@ -299,14 +298,144 @@ test("a README link that points nowhere is refused", () => {
   }
 });
 
-test("line endings are judged per file and .cmd is exempt", () => {
-  assert.deepEqual(eolProblems(["i/lf w/lf attr/\tREADME.md"]), []);
-  assert.deepEqual(eolProblems(["i/lf w/crlf attr/text=auto eol=lf\tREADME.md"]), [
-    "README.md: working tree line endings are CRLF; the repository uses LF",
-  ]);
-  assert.deepEqual(eolProblems(["i/lf w/mixed attr/\tscripts/update-monospace.sh"]), [
-    "scripts/update-monospace.sh: working tree line endings are MIXED; the repository uses LF",
-  ]);
-  assert.deepEqual(eolProblems(["i/crlf w/crlf attr/text=auto eol=crlf\ttool.cmd"]), []);
-  assert.deepEqual(eolProblems(["i/lf w/none attr/-text\tasset.zip"]), []);
+const NON_WINDOWS = [
+  "aarch64-apple-darwin",
+  "x86_64-apple-darwin",
+  "aarch64-unknown-linux-gnu",
+  "x86_64-unknown-linux-gnu",
+];
+
+const WINDOWS = "x86_64-pc-windows-msvc";
+
+function digest(seed) {
+  return createHash("sha256").update(seed).digest("hex");
+}
+
+function digests(version) {
+  return new Map(NON_WINDOWS.map((target) => [target, digest(`${target}-${version}`)]));
+}
+
+function repositoryBucket() {
+  return JSON.parse(readFileSync(path.join(ROOT, BUCKET_PATH), "utf8"));
+}
+
+test("renderFormula reproduces the repository formula byte for byte", () => {
+  const { version, sums } = currentRelease(ROOT);
+  assert.equal(renderFormula(version, sums), readFileSync(path.join(ROOT, FORMULA_PATH), "utf8"));
+});
+
+test("renderFormula writes a new version without a version line", () => {
+  const version = "9.9.9";
+  const text = renderFormula(version, digests(version));
+
+  assert.match(text, /releases\/download\/v9\.9\.9\//);
+  assert.ok(!/^\s*version\s+"/m.test(text), "the url is the only place the version is written");
+  for (const fragment of [
+    "  on_macos do",
+    "    on_arm do",
+    "    on_intel do",
+    "  on_linux do",
+    "  def install",
+    '    bin.install "monospace"',
+    "  test do",
+    '    assert_match "usage: monospace [path]",',
+  ]) {
+    assert.ok(text.includes(fragment), `missing ${JSON.stringify(fragment)}`);
+  }
+  assert.ok(text.endsWith("\n"), "the formula ends with a newline");
+  assert.ok(!text.includes("\r"), "the formula uses LF");
+});
+
+test("renderFormula accepts a plain object as well as a Map", () => {
+  const version = "9.9.9";
+  const map = digests(version);
+  assert.equal(renderFormula(version, Object.fromEntries(map)), renderFormula(version, map));
+});
+
+test("renderFormula rejects a malformed version", () => {
+  assert.throws(() => renderFormula("9.9", digests("9.9.9")), /expected a version like/);
+});
+
+test("renderFormula rejects a missing digest", () => {
+  const sums = digests("9.9.9");
+  sums.delete("x86_64-apple-darwin");
+  assert.throws(
+    () => renderFormula("9.9.9", sums),
+    /expected a lowercase SHA-256 digest for x86_64-apple-darwin/,
+  );
+});
+
+test("renderFormula rejects a malformed digest", () => {
+  const sums = digests("9.9.9");
+  sums.set("aarch64-apple-darwin", "ABC");
+  assert.throws(
+    () => renderFormula("9.9.9", sums),
+    /expected a lowercase SHA-256 digest for aarch64-apple-darwin/,
+  );
+});
+
+test("updateScoopManifest updates only the four release values", () => {
+  const original = repositoryBucket();
+  const version = "9.9.9";
+  const hash = digest(`windows-${version}`);
+  const updated = updateScoopManifest(original, version, hash);
+
+  assert.equal(updated.version, version);
+  const windows = updated.architecture["64bit"];
+  assert.equal(windows.url, assetUrl(version, WINDOWS));
+  assert.equal(windows.hash, hash);
+  assert.equal(windows.extract_dir, `monospace-v${version}-${WINDOWS}`);
+
+  assert.equal(updated.description, original.description);
+  assert.equal(updated.homepage, original.homepage);
+  assert.equal(updated.license, original.license);
+  assert.equal(updated.bin, original.bin);
+  assert.deepEqual(updated.checkver, original.checkver);
+  assert.deepEqual(updated.autoupdate, original.autoupdate);
+  assert.ok(!("extract_dir" in updated.autoupdate), "the autoupdate root stays empty");
+});
+
+test("updateScoopManifest preserves the key order of the manifest", () => {
+  const original = repositoryBucket();
+  const updated = updateScoopManifest(original, "9.9.9", digest("windows-9.9.9"));
+
+  assert.deepEqual(Object.keys(updated), Object.keys(original));
+  assert.deepEqual(
+    Object.keys(updated.architecture["64bit"]),
+    Object.keys(original.architecture["64bit"]),
+  );
+});
+
+test("updateScoopManifest keeps the autoupdate templates pointing at $version", () => {
+  const original = repositoryBucket();
+  const updated = updateScoopManifest(original, "9.9.9", digest("windows-9.9.9"));
+  const update = updated.autoupdate.architecture["64bit"];
+
+  assert.ok(update.url.includes("$version"));
+  assert.ok(update.hash.url.includes("$version"));
+  assert.ok(update.extract_dir.includes("$version"));
+});
+
+test("updateScoopManifest does not mutate the entry it is given", () => {
+  const original = repositoryBucket();
+  const snapshot = structuredClone(original);
+  updateScoopManifest(original, "9.9.9", digest("windows-9.9.9"));
+  assert.deepEqual(original, snapshot);
+});
+
+test("updateScoopManifest rejects invalid inputs", () => {
+  const original = repositoryBucket();
+  const hash = digest("windows-9.9.9");
+
+  assert.throws(() => updateScoopManifest(original, "9.9", hash), /expected a version like/);
+  assert.throws(
+    () => updateScoopManifest(original, "9.9.9", "ABC"),
+    /expected a lowercase SHA-256 digest/,
+  );
+  assert.throws(() => updateScoopManifest({}, "9.9.9", hash), /no architecture\.64bit/);
+  assert.throws(() => updateScoopManifest(null, "9.9.9", hash), /no architecture\.64bit/);
+  assert.throws(
+    () => updateScoopManifest({ architecture: {} }, "9.9.9", hash),
+    /no architecture\.64bit/,
+  );
 });

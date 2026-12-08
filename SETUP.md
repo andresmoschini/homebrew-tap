@@ -10,13 +10,13 @@ prepared in. On macOS or Linux the paths change and the commands do not.
 ## 1. Review the checksums
 
 The five SHA-256 values in `Formula/monospace.rb` and `bucket/monospace.json` are the published
-checksums of the release those files name. The script re-reads them and rewrites both files, so
+checksums of the release those files name. The updater re-reads them and rewrites both files, so
 running it changes nothing:
 
 ```sh
 cd /c/Users/amoschini/projects/monospace-homebrew-tap
 version="$(sed -n 's#.*releases/download/v\([0-9.]*\)/.*#\1#p' Formula/monospace.rb | head -1)"
-./scripts/update-monospace.sh "${version}"
+node tools/update-monospace.mjs "${version}"
 git diff --stat
 ```
 
@@ -25,13 +25,13 @@ none: Homebrew reads it from the URL too, and `brew audit --strict` refuses a li
 it can scan.
 
 The second command should print nothing. To start from the release page instead of what is already
-in the files, download the checksums first and point the script at the directory:
+in the files, download the checksums first and point the updater at the directory:
 
 ```sh
 mkdir -p dist
 gh release download "v${version}" --repo andresmoschini/monospace \
   --pattern "*.sha256" --dir dist
-./scripts/update-monospace.sh "v${version}" dist
+node tools/update-monospace.mjs "v${version}" dist
 ```
 
 To check the archives themselves, download one beside its `.sha256` file and let `sha256sum` read
@@ -138,11 +138,13 @@ checks this repository out with `HOMEBREW_TAP_TOKEN`, rewrites both manifests fr
 release just published, runs the whole gate with `--online`, and pushes the commit. It is a job of
 its own rather than a step of `publish`, so a tap failure does not withhold crates.io.
 
-The script accepts the tag with or without the leading `v`, and it is idempotent: a re-run of the
-job on the same tag finds nothing to commit. Its second argument, `dist`, is read from the working
-directory of the step, which is the root of the main repository. The gate runs in the checked-out
-tap with the tools `scripts/setup-gate.sh` installs, the same script the tap's CI calls, so the
-commit that is pushed is one the tap's own `CI` would pass.
+The updater accepts the tag with or without the leading `v`, and it is idempotent: a re-run of the
+job on the same tag finds nothing to commit. The command the job runs is
+`node tap/tools/update-monospace.mjs "${GITHUB_REF_NAME}" dist`, from the root of the main
+repository: the checksums directory is resolved against that working directory, while the two
+manifests are resolved against the `tap` checkout the script belongs to. The gate then runs in the
+checked-out tap with nothing beyond Node and Ruby, the same environment the tap's CI provides, so
+the commit that is pushed is one the tap's own `CI` would pass.
 
 ## 6. Announce the packages in the main project
 

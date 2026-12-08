@@ -1,5 +1,5 @@
-// Fixtures the tests share: a temporary copy of the three files the gate reads, and the checksums
-// the manifests already carry. Nothing here touches the repository.
+// Fixtures the tests share: a temporary copy of the files the updater reads and writes, and the
+// checksums the manifests already carry. Nothing here touches the repository.
 
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
@@ -20,10 +20,10 @@ export const WINDOWS = "x86_64-pc-windows-msvc";
 
 export function temporaryTree() {
   const directory = mkdtempSync(path.join(os.tmpdir(), "monospace-tap-test-"));
-  // `tools` travels with `scripts` because the manifest rewrite imports its URLs from
-  // `tools/manifests.mjs`: the copy is the shape of the tree the script runs in, not just the
-  // files it writes.
-  for (const name of ["scripts", "tools", "Formula", "bucket"]) {
+  // `tools` travels with the manifests because the updater derives its root from its own path and
+  // imports the URLs from `tools/manifests.mjs`: the copy is the shape of the tree the script runs
+  // in, not just the files it writes.
+  for (const name of ["tools", "Formula", "bucket"]) {
     cpSync(path.join(ROOT, name), path.join(directory, name), { recursive: true });
   }
   return directory;

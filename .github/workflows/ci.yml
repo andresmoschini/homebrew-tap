@@ -25,13 +25,6 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
-          cache: npm
-
-      - name: Install the tools the gate runs
-        env:
-          # The editorconfig-checker wrapper reads this to lift the release API rate limit.
-          GITHUB_TOKEN: ${{ github.token }}
-        run: ./scripts/setup-gate.sh
 
       - name: Run the quality gate
         run: node tools/gate.mjs check

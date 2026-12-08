@@ -1,11 +1,5 @@
-# Local tooling
+# Local agent state
 .freebuff/
-
-# Installed by npm; the gate refuses to run without it rather than trusting a stale tree.
-node_modules/
-
-# A cache the spell checker owns.
-.cspellcache
 
 # Checksums downloaded while updating the manifests
 dist/

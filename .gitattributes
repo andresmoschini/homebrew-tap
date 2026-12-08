@@ -2,8 +2,7 @@
 #
 # On its own, text=auto normalizes to LF inside the repository but checks out with the platform
 # default, which is CRLF on Windows. eol=lf is what makes a fresh clone identical on every machine,
-# and it is load-bearing for the shell script: "#!/usr/bin/env bash" followed by a carriage return
-# is not an interpreter.
+# and it keeps a checked-in file byte-identical to the one the gate and the updater compare.
 #
 # Because this covers every path, per-type "text eol=lf" lines are redundant and are not listed.
 # Only genuine exceptions appear below.
