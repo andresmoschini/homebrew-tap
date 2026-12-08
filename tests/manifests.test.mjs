@@ -162,15 +162,34 @@ test("a formula target that appears twice is refused", () => {
   assert.ok(includes(problems, "no asset for aarch64-apple-darwin"), problems.join("\n"));
 });
 
-test("a formula version bumped without its assets is refused", () => {
-  let bumped;
+test("a formula that names its version is refused, because the url already does", () => {
   const problems = problemsAfter((directory) => {
     const { version } = currentRelease(directory);
-    bumped = version.replace(/\.(\d+)$/, (_, patch) => `.${Number(patch) + 1}`);
-    editFormula(directory, (text) => text.replace(`version "${version}"`, `version "${bumped}"`));
+    editFormula(directory, (text) =>
+      text.replace(/^(\s*)license "MIT"$/m, `$1version "${version}"\n$1license "MIT"`),
+    );
   });
 
-  assert.ok(includes(problems, `is not an asset of v${bumped}`), problems.join("\n"));
+  assert.ok(includes(problems, "a version line"), problems.join("\n"));
+  assert.ok(includes(problems, "brew audit --strict"), problems.join("\n"));
+});
+
+test("an asset of a version the rest of the formula is not on is refused", () => {
+  let version;
+  let bumped;
+  const problems = problemsAfter((directory) => {
+    ({ version } = currentRelease(directory));
+    bumped = version.replace(/\.(\d+)$/, (_, patch) => `.${Number(patch) + 1}`);
+    editFormula(directory, (text) =>
+      text.replace(
+        `releases/download/v${version}/monospace-v${version}-aarch64-apple-darwin`,
+        `releases/download/v${bumped}/monospace-v${bumped}-aarch64-apple-darwin`,
+      ),
+    );
+  });
+
+  assert.ok(includes(problems, `is an asset of v${version}`), problems.join("\n"));
+  assert.ok(includes(problems, `the formula's other assets are v${bumped}`), problems.join("\n"));
 });
 
 test("an asset with no sha256 is refused", () => {

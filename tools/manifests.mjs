@@ -77,6 +77,20 @@ function isSha256(value) {
   return typeof value === "string" && /^[0-9a-f]{64}$/.test(value);
 }
 
+/**
+ * The release a versioned asset URL names, or `null` when it names none.
+ *
+ * **The formula has no `version` line, and this is where its version comes from.** Homebrew reads a
+ * version from the URL and `brew audit --strict` refuses a `version` that repeats what it can scan,
+ * so the URL is the one place the release is written and this is the same reading Homebrew does. A
+ * manifest whose assets disagreed would install one release under another's name, which is why
+ * every URL is read rather than the first.
+ */
+export function versionOfAssetUrl(url) {
+  const match = /\/releases\/download\/v(\d+\.\d+\.\d+)\//.exec(url);
+  return match === null ? null : match[1];
+}
+
 function isVersion(value) {
   return typeof value === "string" && /^\d+\.\d+\.\d+$/.test(value);
 }
@@ -115,7 +129,10 @@ export function parseFormula(text) {
     }
 
     if ((match = /^\s*version\s+"([^"]*)"/.exec(line))) {
-      formula.version = match[1];
+      formula.problems.push(
+        `line ${lineNumber}: a version line, which Homebrew reads from the url and ` +
+          `\`brew audit --strict\` refuses as a repetition`,
+      );
     } else if ((match = /^\s*desc\s+"([^"]*)"/.exec(line))) {
       formula.desc = match[1];
     } else if ((match = /^\s*homepage\s+"([^"]*)"/.exec(line))) {
@@ -125,6 +142,17 @@ export function parseFormula(text) {
     } else if ((match = /^\s*url\s+"([^"]*)"/.exec(line))) {
       current = { url: match[1], sha256: null, context: [...stack], line: lineNumber };
       formula.assets.push(current);
+      const named = versionOfAssetUrl(match[1]);
+      if (named !== null) {
+        if (formula.version === null) {
+          formula.version = named;
+        } else if (formula.version !== named) {
+          formula.problems.push(
+            `line ${lineNumber}: ${match[1]} is an asset of v${named}, and the formula's other ` +
+              `assets are v${formula.version}`,
+          );
+        }
+      }
     } else if ((match = /^\s*sha256\s+"([^"]*)"/.exec(line))) {
       if (current === null || current.sha256 !== null) {
         formula.problems.push(`line ${lineNumber}: a sha256 that does not follow a url`);
@@ -158,8 +186,10 @@ function read(root, relative, problems) {
 
 function checkFormula(formula, problems) {
   const versionIsValid = isVersion(formula.version);
-  if (!versionIsValid) {
-    problems.push(`${FORMULA_PATH}: version is not a three-part version like 0.1.4`);
+  if (formula.version === null) {
+    problems.push(`${FORMULA_PATH}: no url names a release, so there is no version to read`);
+  } else if (!versionIsValid) {
+    problems.push(`${FORMULA_PATH}: the url names a version that is not three parts like 0.1.4`);
   }
   if (formula.desc !== DESCRIPTION) {
     problems.push(`${FORMULA_PATH}: desc must be ${DESCRIPTION}`);

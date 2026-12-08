@@ -15,10 +15,14 @@ running it changes nothing:
 
 ```sh
 cd /c/Users/amoschini/projects/monospace-homebrew-tap
-version="$(sed -n 's/^  version "\([0-9.]*\)"$/\1/p' Formula/monospace.rb)"
+version="$(sed -n 's#releases/download/v\([0-9.]*\)/#\1#p' Formula/monospace.rb | head -1)"
 ./scripts/update-monospace.sh "${version}"
 git diff --stat
 ```
+
+The version is read from an asset URL rather than from a `version` line, because the formula has
+none: Homebrew reads it from the URL too, and `brew audit --strict` refuses a line that repeats what
+it can scan.
 
 The second command should print nothing. To start from the release page instead of what is already
 in the files, download the checksums first and point the script at the directory:
