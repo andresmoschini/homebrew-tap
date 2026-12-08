@@ -163,3 +163,20 @@ test("the usage is printed for --help", () => {
     assert.match(result.stdout, /Usage:/);
   });
 });
+
+test("no arguments is a mistake and the exit code says so", () => {
+  withTree((directory) => {
+    const result = run(directory, []);
+    assert.equal(result.status, 2);
+    assert.match(result.stderr, /expected a version/);
+    assert.match(result.stderr, /Usage:/);
+  });
+});
+
+test("a third argument is a mistake and the exit code says so", () => {
+  withTree((directory) => {
+    const result = run(directory, ["9.9.9", "sums", "extra"]);
+    assert.equal(result.status, 2);
+    assert.match(result.stderr, /expected a version/);
+  });
+});

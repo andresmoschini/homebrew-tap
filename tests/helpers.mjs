@@ -20,7 +20,10 @@ export const WINDOWS = "x86_64-pc-windows-msvc";
 
 export function temporaryTree() {
   const directory = mkdtempSync(path.join(os.tmpdir(), "monospace-tap-test-"));
-  for (const name of ["scripts", "Formula", "bucket"]) {
+  // `tools` travels with `scripts` because the manifest rewrite imports its URLs from
+  // `tools/manifests.mjs`: the copy is the shape of the tree the script runs in, not just the
+  // files it writes.
+  for (const name of ["scripts", "tools", "Formula", "bucket"]) {
     cpSync(path.join(ROOT, name), path.join(directory, name), { recursive: true });
   }
   return directory;
