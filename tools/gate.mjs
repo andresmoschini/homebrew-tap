@@ -271,7 +271,7 @@ export const GATE = [
 export const FIX = [
   nodeStep("prettier", "prettier", ["--write", "--ignore-unknown", "."]),
   nodeStep("markdownlint", "markdownlint-cli2", ["--fix"]),
-  spawnStep("shfmt", "shfmt", ["-w", "-i", "2", "-ci", "scripts/update-monospace.sh"], ["shfmt"]),
+  spawnStep("shfmt", "shfmt", ["-w", "-i", "2", "-ci", ...SHELL_SCRIPTS], ["shfmt"]),
   nodeStep("editorconfig", "editorconfig-checker", ["-fix"]),
   {
     name: "eol",
