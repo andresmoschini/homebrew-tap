@@ -126,7 +126,39 @@ test("an autoupdate extract_dir that lost the version is refused", () => {
     });
   });
 
+  assert.ok(includes(problems, "extract_dir does not use $version"), problems.join("\n"));
+});
+
+test("an autoupdate extract_dir frozen to a literal version is refused", () => {
+  const problems = problemsAfter((directory) => {
+    editBucket(directory, (bucket) => {
+      bucket.autoupdate.architecture["64bit"].extract_dir =
+        bucket.architecture["64bit"].extract_dir;
+    });
+  });
+
+  assert.ok(includes(problems, "extract_dir does not use $version"), problems.join("\n"));
+});
+
+test("an autoupdate extract_dir that names another directory is refused", () => {
+  const problems = problemsAfter((directory) => {
+    editBucket(directory, (bucket) => {
+      bucket.autoupdate.architecture["64bit"].extract_dir = "monospace-v$version";
+    });
+  });
+
   assert.ok(includes(problems, "extract_dir does not follow the version"), problems.join("\n"));
+});
+
+test("an autoupdate hash url frozen to a literal version is refused", () => {
+  const problems = problemsAfter((directory) => {
+    editBucket(directory, (bucket) => {
+      bucket.autoupdate.architecture["64bit"].hash.url =
+        `${bucket.architecture["64bit"].url}.sha256`;
+    });
+  });
+
+  assert.ok(includes(problems, "autoupdate hash url does not use $version"), problems.join("\n"));
 });
 
 test("a description that disagrees with the formula is refused", () => {

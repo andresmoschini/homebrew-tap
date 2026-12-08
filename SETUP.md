@@ -15,7 +15,7 @@ running it changes nothing:
 
 ```sh
 cd /c/Users/amoschini/projects/monospace-homebrew-tap
-version="$(sed -n 's#releases/download/v\([0-9.]*\)/#\1#p' Formula/monospace.rb | head -1)"
+version="$(sed -n 's#.*releases/download/v\([0-9.]*\)/.*#\1#p' Formula/monospace.rb | head -1)"
 ./scripts/update-monospace.sh "${version}"
 git diff --stat
 ```
