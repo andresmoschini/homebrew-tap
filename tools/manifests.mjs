@@ -296,30 +296,21 @@ function checkBucket(bucket, formulaVersion, problems, formulaSums) {
     problems.push(`${BUCKET_PATH}: bin must be monospace.exe`);
   }
 
+  // `checkver` names the repository and nothing else: with a `github` key and no `regex`, Scoop
+  // reads the release's tag and applies its own default, which is what makes a prerelease tag stay
+  // a prerelease. A hand-written pattern is a second rule for the same question, and the one that
+  // used to sit here (`v([\d.]+)`) also matched inside a longer tag.
   const checkver = bucket.checkver;
-  if (checkver === null || typeof checkver !== "object") {
-    problems.push(`${BUCKET_PATH}: no checkver`);
+  if (checkver === null || typeof checkver !== "object" || Array.isArray(checkver)) {
+    problems.push(`${BUCKET_PATH}: no checkver object`);
   } else {
     if (checkver.github !== PROJECT_URL) {
       problems.push(`${BUCKET_PATH}: checkver.github must be ${PROJECT_URL}`);
     }
-    if (typeof checkver.regex !== "string") {
-      problems.push(`${BUCKET_PATH}: checkver.regex is not a string`);
-    } else {
-      let regex = null;
-      try {
-        regex = new RegExp(checkver.regex);
-      } catch (error) {
-        problems.push(`${BUCKET_PATH}: checkver.regex does not compile: ${error.message}`);
-      }
-      if (regex !== null && versionIsValid) {
-        const match = regex.exec(`v${bucket.version}`);
-        if (match === null || match[1] !== bucket.version) {
-          problems.push(
-            `${BUCKET_PATH}: checkver.regex does not capture ${bucket.version} out of v${bucket.version}`,
-          );
-        }
-      }
+    if ("regex" in checkver) {
+      problems.push(
+        `${BUCKET_PATH}: checkver carries a regex; the GitHub default already reads the release tag`,
+      );
     }
   }
 
@@ -359,9 +350,19 @@ function checkBucket(bucket, formulaVersion, problems, formulaSums) {
     ) {
       problems.push(`${BUCKET_PATH}: autoupdate hash does not point at the published .sha256`);
     }
+  }
 
-    if (substituteVersion(autoupdate.extract_dir, bucket.version) !== extractDir(bucket.version)) {
-      problems.push(`${BUCKET_PATH}: autoupdate extract_dir does not follow the version`);
+  // The directory an archive unpacks into belongs beside the URL that names that archive; at the
+  // autoupdate's root it would describe the manifest as a whole, which has no single archive.
+  if ("extract_dir" in autoupdate) {
+    problems.push(
+      `${BUCKET_PATH}: autoupdate.extract_dir belongs inside autoupdate.architecture.64bit, beside its url`,
+    );
+  } else if (versionIsValid && update !== null && typeof update === "object") {
+    if (substituteVersion(update.extract_dir, bucket.version) !== extractDir(bucket.version)) {
+      problems.push(
+        `${BUCKET_PATH}: autoupdate.architecture.64bit extract_dir does not follow the version`,
+      );
     }
   }
 }

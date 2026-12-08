@@ -99,10 +99,14 @@ test("a new version rewrites every asset and still passes the manifests check", 
       bucket.autoupdate.architecture["64bit"].url.includes("$version"),
       "the autoupdate template must keep $version",
     );
-    assert.match(
-      bucket.autoupdate.extract_dir,
-      /\$version/,
-      "the autoupdate extract_dir must keep $version",
+    assert.equal(
+      bucket.autoupdate.architecture["64bit"].extract_dir,
+      "monospace-v$version-x86_64-pc-windows-msvc",
+      "the autoupdate extract_dir must keep $version, beside the url it unwraps",
+    );
+    assert.ok(
+      !("extract_dir" in bucket.autoupdate),
+      "the autoupdate extract_dir belongs inside architecture.64bit",
     );
 
     const beforeSecondRun = readFileSync(path.join(directory, FORMULA_PATH), "utf8");
