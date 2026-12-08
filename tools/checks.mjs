@@ -163,7 +163,6 @@ export function readmeProblems(root) {
   }
 
   const required = [
-    `brew tap ${TAP_OWNER}/${TAP_SHORT}`,
     `brew install ${TAP_OWNER}/${TAP_SHORT}/monospace`,
     `scoop bucket add ${TAP_OWNER} https://github.com/${TAP_REPOSITORY}`,
     `scoop install ${TAP_OWNER}/monospace`,
@@ -297,7 +296,7 @@ export function idempotencyProblems(root) {
 
   const scratch = mkdtempSync(path.join(os.tmpdir(), "monospace-tap-gate-"));
   try {
-    for (const directory of ["scripts", "Formula", "bucket"]) {
+    for (const directory of ["scripts", "tools", "Formula", "bucket"]) {
       cpSync(path.join(root, directory), path.join(scratch, directory), { recursive: true });
     }
 
