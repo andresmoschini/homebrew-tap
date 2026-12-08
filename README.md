@@ -9,11 +9,11 @@ checksum are published on the [release page](https://github.com/andresmoschini/m
 ## Install with Homebrew (macOS and Linux)
 
 ```sh
-brew tap andresmoschini/tap
 brew install andresmoschini/tap/monospace
 ```
 
-Then run `monospace` in a terminal.
+Then run `monospace` in a terminal. Homebrew installs `monospace`, the interactive terminal editor;
+`monospace-cli`, the non-interactive renderer, is published on crates.io only.
 
 ## Install with Scoop (Windows)
 
@@ -22,7 +22,8 @@ scoop bucket add andresmoschini https://github.com/andresmoschini/homebrew-tap
 scoop install andresmoschini/monospace
 ```
 
-Then run `monospace` in Windows Terminal, PowerShell or Command Prompt.
+Then run `monospace` in Windows Terminal, PowerShell or Command Prompt. Scoop installs the same
+terminal editor, not `monospace-cli`.
 
 ## Upgrade
 
@@ -36,8 +37,8 @@ scoop update monospace
 
 ## Development
 
-The formula, the Scoop manifest and `scripts/update-monospace.sh` are the product. The gate and the
-tests exist to keep the three of them honest.
+The formula, the Scoop manifest and the scripts that rewrite them are the product. The gate and the
+tests exist to keep them honest.
 
 ### Prerequisites
 

@@ -58,7 +58,7 @@ If you would rather commit again before pushing:
 ```sh
 git status
 git add -A
-git commit -m "Update the monospace manifests"
+git commit -m "chore: update the monospace manifests"
 ```
 
 ## 3. Try the packages
@@ -145,10 +145,11 @@ commit that is pushed is one the tap's own `CI` would pass.
 Once step 3 works on each platform, add the commands where people look for them.
 
 - `README.md` of `andresmoschini/monospace`, in the `## Install` section, above
-  `cargo install monospace`: a Homebrew block with `brew tap andresmoschini/tap` and
-  `brew install andresmoschini/tap/monospace`, and a Scoop block with
+  `cargo install monospace`: `brew install andresmoschini/tap/monospace` for macOS and Linux, and
+  the Scoop block with
   `scoop bucket add andresmoschini https://github.com/andresmoschini/homebrew-tap` and
-  `scoop install andresmoschini/monospace`.
+  `scoop install andresmoschini/monospace` for Windows. Both install the interactive `monospace`
+  binary, not `monospace-cli`, and the text says so.
 - `site/index.html` of `andresmoschini/monospace`, in the `Download & installation` section: the
   same two blocks, either as two new cards beside the existing Windows, macOS and Linux cards or as
   one card that offers both package managers. The existing cards' `data-download-platform`

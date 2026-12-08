@@ -9,11 +9,11 @@ nothing fails when it does; a name like "the table in `README.md`" keeps pointin
 
 ## What this repository is
 
-`Formula/monospace.rb`, `bucket/monospace.json` and `scripts/update-monospace.sh` are the product.
-Both manifests install the pre-built binary of the same monospace release, and the script rewrites
-them from that release's published checksums. The gate and the tests exist to keep the three of them
-honest. **The checksums are not values to edit by hand**: a wrong one is a broken install, and the
-script is what keeps both manifests on the same release.
+`Formula/monospace.rb`, `bucket/monospace.json` and the `scripts/` that rewrite them are the
+product. Both manifests install the pre-built binary of the same monospace release, and
+`scripts/update-monospace.sh` rewrites them from that release's published checksums. The gate and
+the tests exist to keep them honest. **The checksums are not values to edit by hand**: a wrong one
+is a broken install, and the script is what keeps both manifests on the same release.
 
 ## What a change is
 
@@ -26,7 +26,7 @@ release a manifest moves to. A change that only renews a checksum is not the pla
 the script, and a change to the script is not the place to also move the manifest.
 
 There are no specs and no branch suffixes here: this repository has no behavior of its own beyond
-the three files above, and a manifest that installs is the whole contract.
+the files above, and a manifest that installs is the whole contract.
 
 ## Commands
 
