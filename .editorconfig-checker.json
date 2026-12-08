@@ -1,9 +1,0 @@
-{
-  "_comment": [
-    "IndentSize is disabled because it is incompatible with the output of this project's own formatters.",
-    "prettier indents a numbered list continuation by three spaces to sit under '1. ', and shfmt has its own idea of how a case pattern is indented, so an aligned line is not a multiple of the indent size by definition.",
-    "What remains is still worth running: end-of-line, final newline and trailing whitespace on LICENSE, the dotfiles and the workflow files, which no formatter in the gate can even parse.",
-    "There is no Exclude. An exclusion for a tree that does not exist is a lie that also skips a whole subtree the moment one appears."
-  ],
-  "Disable": { "IndentSize": true }
-}

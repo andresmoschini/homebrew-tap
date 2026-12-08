@@ -16,7 +16,8 @@ on:
     paths:
       - "Formula/**"
       - "bucket/**"
-      - "scripts/**"
+      - "tools/manifests.mjs"
+      - "tools/update-monospace.mjs"
       - ".github/workflows/packages.yml"
   schedule:
     # Once a week, so a deleted release asset or an expired checksum is noticed even when the
@@ -81,7 +82,7 @@ jobs:
             echo "packages=true" >> "${GITHUB_OUTPUT}"
             exit 0
           fi
-          if grep -Eq '^(Formula/|bucket/|scripts/|\.github/workflows/packages\.yml)' <<< "${files}"; then
+          if grep -Eq '^(Formula/|bucket/|tools/manifests\.mjs|tools/update-monospace\.mjs|\.github/workflows/packages\.yml)' <<< "${files}"; then
             echo "packages=true" >> "${GITHUB_OUTPUT}"
           else
             echo "packages=false" >> "${GITHUB_OUTPUT}"
@@ -123,14 +124,8 @@ jobs:
           # qualified name trusts only that item too.
           brew trust --formula andresmoschini/tap/monospace
           # `brew style` reads the formula as Ruby, and `brew audit` reads it as a Homebrew
-          # formula: this repository writes it by hand, so both are checked on every platform it
-          # installs on instead of on one developer's machine.
-          #
-          # **The file, not the tap.** Styling the tap also runs Homebrew's own shell formatter and
-          # linter over `scripts/`, and those are a different style from the one `node
-          # tools/gate.mjs check` enforces here (`shfmt -i 2 -ci` against Homebrew's flags, and a
-          # severity the gate does not use). One of the two gates would have to lose; the scripts
-          # are this repository's, so its gate owns them and Homebrew reads the formula.
+          # formula. `node tools/gate.mjs check` renders that file from a deterministic template,
+          # so these two are the checks on the rendered shape rather than on a hand edit.
           brew style Formula/monospace.rb
           brew audit --strict andresmoschini/tap/monospace
           brew install andresmoschini/tap/monospace
