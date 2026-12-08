@@ -54,9 +54,17 @@ read_checksum() {
   printf '%s' "${digest}"
 }
 
-if [[ $# -lt 1 || $# -gt 2 || "$1" == "-h" || "$1" == "--help" ]]; then
+if [[ "${1:-}" == "-h" || "${1:-}" == "--help" ]]; then
   usage
   exit 0
+fi
+
+# A caller that passes no version, or a third argument the script does not read, has made a mistake
+# rather than found a bad release, so it leaves with 2 instead of the 1 the failures below use.
+if [[ $# -lt 1 || $# -gt 2 ]]; then
+  usage >&2
+  printf 'update-monospace: expected a version and an optional directory of checksums; see --help\n' >&2
+  exit 2
 fi
 
 version="${1#v}"
@@ -79,9 +87,13 @@ fi
 # Downloads the checksum files of the release when no directory was given, so the manual run needs
 # nothing but the version.
 downloads=""
+formula_tmp=""
 cleanup() {
   if [[ -n "${downloads}" ]]; then
     rm -rf "${downloads}"
+  fi
+  if [[ -n "${formula_tmp}" ]]; then
+    rm -f "${formula_tmp}"
   fi
 }
 trap cleanup EXIT
@@ -121,8 +133,7 @@ done
 # Rewrites the formula. The version, every asset name and every checksum live on lines of their own
 # in that file, so one pass over the lines keeps the layout and the comments untouched.
 update_formula() {
-  local tmp
-  tmp="$(mktemp)"
+  formula_tmp="$(mktemp)"
   awk -v version="${version}" -v lookup="${lookup}" '
     BEGIN {
       count = split(lookup, pairs, " ")
@@ -160,18 +171,20 @@ update_formula() {
       }
       print line
     }
-  ' "${formula}" >"${tmp}"
-  mv "${tmp}" "${formula}"
+  ' "${formula}" >"${formula_tmp}"
+  mv "${formula_tmp}" "${formula}"
+  formula_tmp=""
+  # `mktemp` creates a file only its owner can read, and `mv` carries that mode over. The formula is
+  # a tracked file that other tools read, so it goes back to the mode of the rest of the tree.
+  chmod 644 "${formula}"
 }
 
-# Rewrites the manifest. `sed` is used instead of `jq` so the file keeps its hand-written layout;
-# the keys it touches are the ones the schema pins, and none of them appears twice. The pattern for
-# each key starts at whatever indentation the key has, so moving `extract_dir` from the autoupdate's
-# root into `autoupdate.architecture.64bit` does not need a second edit here. The `extract_dir`
-# pattern also requires a digit after `monospace-v`, which is what separates the concrete value in
-# `architecture` from the `$version` template in `autoupdate`.
+# The manifest is JSON, and `sed` cannot tell an indentation from a depth: the concrete value in
+# `architecture.64bit.extract_dir` and the `$version` template one level down looked identical to a
+# pattern that started at the same indentation. `scripts/update-manifest.mjs` rewrites the keys by
+# name, with the URLs `tools/manifests.mjs` defines, so the file cannot disagree with its check.
 update_manifest() {
-  local tmp windows_sum=""
+  local windows_sum=""
   local i
   for i in "${!targets[@]}"; do
     if [[ "${targets[i]}" == "x86_64-pc-windows-msvc" ]]; then
@@ -179,16 +192,11 @@ update_manifest() {
     fi
   done
 
-  tmp="$(mktemp)"
-  sed -E \
-    -e "s|releases/download/v[0-9][0-9.]*/|releases/download/v${version}/|g" \
-    -e "s|monospace-v[0-9][0-9.]*-x86_64-pc-windows-msvc\\.zip|monospace-v${version}-x86_64-pc-windows-msvc.zip|g" \
-    -e "s|^([[:space:]]*\"version\": \")[^\"]*(\")|\1${version}\2|" \
-    -e "s|^([[:space:]]*\"extract_dir\": \"monospace-v)[0-9][0-9.]*(-x86_64-pc-windows-msvc\")|\1${version}\2|" \
-    -e "s|^([[:space:]]*\"hash\": \")[0-9a-fA-F]*(\")|\1${windows_sum}\2|" \
-    "${manifest}" >"${tmp}"
-  mv "${tmp}" "${manifest}"
+  node "${root}/scripts/update-manifest.mjs" "${version}" "${windows_sum}"
 }
+
+command -v node >/dev/null 2>&1 ||
+  die "node is not on PATH; it rewrites the manifest, and .nvmrc pins the version"
 
 update_formula
 update_manifest
