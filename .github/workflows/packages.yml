@@ -117,6 +117,11 @@ jobs:
         run: |
           brew untap andresmoschini/tap 2>/dev/null || true
           brew tap andresmoschini/tap "${PWD}"
+          # Since Homebrew 6.0 a tap that is not one of Homebrew's own is not loaded until it is
+          # trusted, and `brew audit` loads the formula it audits. Trusting the formula and not the
+          # tap keeps the grant to the one item this job reads: `brew install` with a fully
+          # qualified name trusts only that item too.
+          brew trust --formula andresmoschini/tap/monospace
           # `brew style` reads the formula as Ruby, and `brew audit` reads it as a Homebrew
           # formula: this repository writes it by hand, so both are checked on every platform it
           # installs on instead of on one developer's machine.
