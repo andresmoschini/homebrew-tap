@@ -375,6 +375,8 @@ function checkBucket(bucket, formulaVersion, problems, formulaSums) {
     const hash = update.hash;
     if (hash === null || typeof hash !== "object" || typeof hash.url !== "string") {
       problems.push(`${BUCKET_PATH}: autoupdate hash is not { url: ... }`);
+    } else if (!hash.url.includes("$version")) {
+      problems.push(`${BUCKET_PATH}: autoupdate hash url does not use $version`);
     } else if (
       substituteVersion(hash.url, bucket.version) !== checksumUrl(bucket.version, WINDOWS_TARGET)
     ) {
@@ -389,7 +391,13 @@ function checkBucket(bucket, formulaVersion, problems, formulaSums) {
       `${BUCKET_PATH}: autoupdate.extract_dir belongs inside autoupdate.architecture.64bit, beside its url`,
     );
   } else if (versionIsValid && update !== null && typeof update === "object") {
-    if (substituteVersion(update.extract_dir, bucket.version) !== extractDir(bucket.version)) {
+    if (!String(update.extract_dir).includes("$version")) {
+      problems.push(
+        `${BUCKET_PATH}: autoupdate.architecture.64bit extract_dir does not use $version`,
+      );
+    } else if (
+      substituteVersion(update.extract_dir, bucket.version) !== extractDir(bucket.version)
+    ) {
       problems.push(
         `${BUCKET_PATH}: autoupdate.architecture.64bit extract_dir does not follow the version`,
       );
