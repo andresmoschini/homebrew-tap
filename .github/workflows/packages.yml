@@ -124,7 +124,7 @@ jobs:
           # qualified name trusts only that item too.
           brew trust --formula andresmoschini/tap/monospace
           # `brew style` reads the formula as Ruby, and `brew audit` reads it as a Homebrew
-          # formula. `node tools/gate.mjs check` renders that file from a deterministic template,
+          # formula. `tools/update-monospace.mjs` renders that file from a deterministic template,
           # so these two are the checks on the rendered shape rather than on a hand edit.
           brew style Formula/monospace.rb
           brew audit --strict andresmoschini/tap/monospace

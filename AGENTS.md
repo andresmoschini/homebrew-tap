@@ -23,7 +23,7 @@ Almost every commit here is created by the `tap` job of the release workflow in
 - checks this repository out with `HOMEBREW_TAP_TOKEN`;
 - runs `node tap/tools/update-monospace.mjs "${GITHUB_REF_NAME}" dist` from the root of the main
   repository, so the checksums come from the release it just built;
-- runs `node tap/tools/gate.mjs check --online` on the same tree;
+- runs `node tools/gate.mjs check --online` inside the `tap` checkout;
 - commits `chore(monospace): release <tag>` and pushes.
 
 Manual changes are rare: a documentation fix, an improvement to the gate or the updater, a workflow
@@ -94,11 +94,11 @@ knowing exist:
   flag and `Packages` is a separate workflow, not a step of `check`.
 - **The toolchain is pinned.** Node comes from `.nvmrc`. The gate and the updater use only the
   standard library, so there is no npm dependency and no lockfile to install.
-- **`git commit --no-verify` is never used by hand.** When the hook fails, fix the cause or stop and
-  report. A bypassed gate is worse than no gate, because the log then claims a green history that
-  was never checked. No manual flow needs the flag: the only automated commit is the `tap` job,
-  which runs the whole gate with `--online` on the same tree one step earlier, and this
-  repository's CI runs it again on the push.
+- **`git commit --no-verify` is never used, by hand or by the `tap` job.** When the hook fails, fix
+  the cause or stop and report. A bypassed gate is worse than no gate, because the log then claims a
+  green history that was never checked. Manual commits run the `pre-commit` hook; the `tap` job
+  never configures hooks in its fresh checkout but runs the whole gate with `--online` on the same
+  tree one step earlier, and this repository's CI runs it again on the push.
 
 ## Habits the gate cannot check
 
