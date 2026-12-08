@@ -77,7 +77,12 @@ export function parseChecksum(text, source) {
 }
 
 async function downloadChecksum(url) {
-  const response = await fetch(url, { signal: AbortSignal.timeout(30_000) });
+  let response;
+  try {
+    response = await fetch(url, { signal: AbortSignal.timeout(30_000) });
+  } catch (error) {
+    throw new Error(`could not download ${url}: ${error.message}`);
+  }
   if (!response.ok) {
     throw new Error(`could not download ${url}: HTTP ${response.status}`);
   }
@@ -99,8 +104,11 @@ async function readChecksums(version, checksumsDirectory) {
       source = path.join(checksumsDirectory, `${name}.sha256`);
       try {
         text = readFileSync(source, "utf8");
-      } catch {
-        throw new Error(`missing ${source}`);
+      } catch (error) {
+        if (error.code === "ENOENT") {
+          throw new Error(`missing ${source}`);
+        }
+        throw new Error(`${source}: could not be read: ${error.message}`);
       }
     }
 
