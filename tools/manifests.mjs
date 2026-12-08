@@ -1,7 +1,7 @@
-// What the two manifests and the update script must agree on.
+// What the two manifests describe, and how the updater writes them.
 //
 // Nothing here parses Ruby or trusts the Scoop manifest's shape. It reads the formula as the
-// regular text the update script writes, and the bucket as JSON, then asks the one question that
+// regular text `renderFormula` writes, and the bucket as JSON, then asks the one question that
 // matters: do they describe the same release, asset by asset? `ruby -c` and `brew audit` remain
 // the authorities on syntax and Homebrew policy; this module is the authority on agreement.
 
@@ -22,9 +22,9 @@ export const TAP_SHORT = "tap";
 
 export const FORMULA_PATH = "Formula/monospace.rb";
 export const BUCKET_PATH = "bucket/monospace.json";
-export const SCRIPT_PATH = "scripts/update-monospace.sh";
+export const SCRIPT_PATH = "tools/update-monospace.mjs";
 
-/** Every archive the release publishes, once. Order is the script's order. */
+/** Every archive the release publishes, once. Order is the release workflow's order. */
 export const TARGETS = Object.freeze([
   { target: "aarch64-apple-darwin", archive: "tar.gz", platform: "macos", arch: "arm" },
   { target: "x86_64-apple-darwin", archive: "tar.gz", platform: "macos", arch: "intel" },
@@ -93,6 +93,129 @@ export function versionOfAssetUrl(url) {
 
 function isVersion(value) {
   return typeof value === "string" && /^\d+\.\d+\.\d+$/.test(value);
+}
+
+/**
+ * The whole formula, rendered from a version and the four non-Windows digests.
+ *
+ * `hashes` is a `Map` keyed by target or a plain object with the same keys. The template is
+ * deterministic on purpose: LF endings, two-space indentation and a final newline, so the
+ * idempotency check can compare the file byte for byte. The comments and the `test do` block are
+ * part of the template because `brew style` and `brew audit --strict` read them too.
+ */
+export function renderFormula(version, hashes) {
+  if (!isVersion(version)) {
+    throw new Error(`expected a version like 0.1.5, got '${version}'`);
+  }
+
+  const digestOf = (target) => {
+    const digest = hashes instanceof Map ? hashes.get(target) : hashes?.[target];
+    if (!isSha256(digest)) {
+      throw new Error(`expected a lowercase SHA-256 digest for ${target}, got '${digest}'`);
+    }
+    return digest;
+  };
+
+  const macosArm = digestOf("aarch64-apple-darwin");
+  const macosIntel = digestOf("x86_64-apple-darwin");
+  const linuxArm = digestOf("aarch64-unknown-linux-gnu");
+  const linuxIntel = digestOf("x86_64-unknown-linux-gnu");
+
+  return (
+    [
+      "class Monospace < Formula",
+      `  desc "${DESCRIPTION}"`,
+      `  homepage "${HOMEPAGE}"`,
+      "  # No `version`: Homebrew reads it from the url, and `brew audit --strict` refuses a version line",
+      "  # that repeats what it can scan. The release tag is the one place the version is written.",
+      '  license "MIT"',
+      "",
+      "  on_macos do",
+      "    on_arm do",
+      `      url "${assetUrl(version, "aarch64-apple-darwin")}"`,
+      `      sha256 "${macosArm}"`,
+      "    end",
+      "",
+      "    on_intel do",
+      `      url "${assetUrl(version, "x86_64-apple-darwin")}"`,
+      `      sha256 "${macosIntel}"`,
+      "    end",
+      "  end",
+      "",
+      "  on_linux do",
+      "    on_arm do",
+      `      url "${assetUrl(version, "aarch64-unknown-linux-gnu")}"`,
+      `      sha256 "${linuxArm}"`,
+      "    end",
+      "",
+      "    on_intel do",
+      `      url "${assetUrl(version, "x86_64-unknown-linux-gnu")}"`,
+      `      sha256 "${linuxIntel}"`,
+      "    end",
+      "  end",
+      "",
+      "  # The archive holds a single `monospace-v<version>-<target>/` directory, which Homebrew unwraps,",
+      "  # so the binary sits at the archive root by the time this runs.",
+      "  def install",
+      '    bin.install "monospace"',
+      "  end",
+      "",
+      "  test do",
+      "    # The binary takes `usage: monospace [path]` and has no `--version` flag: its version is only",
+      "    # drawn in the running interface. An extra argument is rejected before the terminal is taken,",
+      "    # which makes this a non-interactive check of the argument parsing and the usage text.",
+      '    assert_match "usage: monospace [path]",',
+      '                 shell_output("#{bin}/monospace first-argument second-argument 2>&1", 1)',
+      "  end",
+      "end",
+    ].join("\n") + "\n"
+  );
+}
+
+/**
+ * A copy of the Scoop manifest with the four release-dependent values replaced.
+ *
+ * It is pure: the argument is not mutated, and the returned object keeps the original key order so
+ * a rewrite stays a value change rather than a reformat. `autoupdate` stays untouched with its
+ * `$version` templates, because Scoop runs it on a release it finds by itself.
+ */
+export function updateScoopManifest(currentManifest, version, windowsHash) {
+  if (!isVersion(version)) {
+    throw new Error(`expected a version like 0.1.5, got '${version}'`);
+  }
+  if (!isSha256(windowsHash)) {
+    throw new Error(`expected a lowercase SHA-256 digest, got '${windowsHash}'`);
+  }
+
+  const architecture = currentManifest?.architecture;
+  const windows = architecture?.["64bit"];
+  if (
+    currentManifest === null ||
+    typeof currentManifest !== "object" ||
+    Array.isArray(currentManifest) ||
+    architecture === null ||
+    typeof architecture !== "object" ||
+    Array.isArray(architecture) ||
+    windows === null ||
+    typeof windows !== "object" ||
+    Array.isArray(windows)
+  ) {
+    throw new Error("the current manifest has no architecture.64bit object");
+  }
+
+  return {
+    ...currentManifest,
+    version,
+    architecture: {
+      ...architecture,
+      "64bit": {
+        ...windows,
+        url: assetUrl(version, WINDOWS_TARGET),
+        hash: windowsHash,
+        extract_dir: extractDir(version),
+      },
+    },
+  };
 }
 
 /**
@@ -405,44 +528,17 @@ function checkBucket(bucket, formulaVersion, problems, formulaSums) {
   }
 }
 
-function checkScript(script, problems) {
-  if (script === null) {
-    return;
-  }
-
-  const repository = /^readonly repository="([^"]+)"$/m.exec(script);
-  if (repository === null) {
-    problems.push(`${SCRIPT_PATH}: no readonly repository="..." line`);
-  } else if (repository[1] !== PROJECT) {
-    problems.push(`${SCRIPT_PATH}: repository is ${repository[1]}, not ${PROJECT}`);
-  }
-
-  const targets = /^readonly targets=\(\n(?<body>[\s\S]*?)\n\)$/m.exec(script);
-  if (targets === null) {
-    problems.push(`${SCRIPT_PATH}: no readonly targets=( ... ) array`);
-    return;
-  }
-
-  const found = [...targets.groups.body.matchAll(/"([^"]+)"/g)].map((match) => match[1]);
-  const expected = TARGETS.map((entry) => entry.target);
-  if (JSON.stringify(found) !== JSON.stringify(expected)) {
-    problems.push(
-      `${SCRIPT_PATH}: targets are ${found.join(", ") || "none"}, not ${expected.join(", ")}`,
-    );
-  }
-}
-
 /**
- * Every way the formula, the bucket and the update script disagree about the release.
+ * Every way the formula and the bucket disagree about the release.
  *
- * `root` is a directory holding Formula/, bucket/ and scripts/, so a test can point this at a
- * mutated copy instead of the repository.
+ * `root` is a directory holding Formula/ and bucket/, so a test can point this at a mutated copy
+ * instead of the repository. The updater imports the same helpers this module exports, so there is
+ * no second copy of the targets or the repository to fall out of step.
  */
 export function manifestProblems(root) {
   const problems = [];
   const formulaText = read(root, FORMULA_PATH, problems);
   const bucketText = read(root, BUCKET_PATH, problems);
-  const scriptText = read(root, SCRIPT_PATH, problems);
 
   if (formulaText === null || bucketText === null) {
     return problems;
@@ -465,7 +561,6 @@ export function manifestProblems(root) {
   }
 
   checkBucket(bucket, formula.version, problems, sums);
-  checkScript(scriptText, problems);
 
   return problems;
 }
