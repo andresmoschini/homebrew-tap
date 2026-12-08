@@ -99,6 +99,36 @@ test("a checkver that watches another repository is refused", () => {
   assert.ok(includes(problems, "checkver.github must be"), problems.join("\n"));
 });
 
+test("a checkver regex is refused, because Scoop's GitHub default reads the tag", () => {
+  const problems = problemsAfter((directory) => {
+    editBucket(directory, (bucket) => {
+      bucket.checkver.regex = "v([\\d.]+)";
+    });
+  });
+
+  assert.ok(includes(problems, "checkver carries a regex"), problems.join("\n"));
+});
+
+test("an extract_dir at the autoupdate root is refused", () => {
+  const problems = problemsAfter((directory) => {
+    editBucket(directory, (bucket) => {
+      bucket.autoupdate.extract_dir = "monospace-v$version-x86_64-pc-windows-msvc";
+    });
+  });
+
+  assert.ok(includes(problems, "autoupdate.extract_dir belongs inside"), problems.join("\n"));
+});
+
+test("an autoupdate extract_dir that lost the version is refused", () => {
+  const problems = problemsAfter((directory) => {
+    editBucket(directory, (bucket) => {
+      bucket.autoupdate.architecture["64bit"].extract_dir = "monospace";
+    });
+  });
+
+  assert.ok(includes(problems, "extract_dir does not follow the version"), problems.join("\n"));
+});
+
 test("a description that disagrees with the formula is refused", () => {
   const problems = problemsAfter((directory) => {
     editBucket(directory, (bucket) => {

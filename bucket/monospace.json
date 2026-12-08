@@ -12,8 +12,7 @@
   },
   "bin": "monospace.exe",
   "checkver": {
-    "github": "https://github.com/andresmoschini/monospace",
-    "regex": "v([\\d.]+)"
+    "github": "https://github.com/andresmoschini/monospace"
   },
   "autoupdate": {
     "architecture": {
@@ -21,9 +20,9 @@
         "url": "https://github.com/andresmoschini/monospace/releases/download/v$version/monospace-v$version-x86_64-pc-windows-msvc.zip",
         "hash": {
           "url": "https://github.com/andresmoschini/monospace/releases/download/v$version/monospace-v$version-x86_64-pc-windows-msvc.zip.sha256"
-        }
+        },
+        "extract_dir": "monospace-v$version-x86_64-pc-windows-msvc"
       }
-    },
-    "extract_dir": "monospace-v$version-x86_64-pc-windows-msvc"
+    }
   }
 }

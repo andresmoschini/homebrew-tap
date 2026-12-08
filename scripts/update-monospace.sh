@@ -165,7 +165,11 @@ update_formula() {
 }
 
 # Rewrites the manifest. `sed` is used instead of `jq` so the file keeps its hand-written layout;
-# the keys it touches are the ones the schema pins, and none of them appears twice.
+# the keys it touches are the ones the schema pins, and none of them appears twice. The pattern for
+# each key starts at whatever indentation the key has, so moving `extract_dir` from the autoupdate's
+# root into `autoupdate.architecture.64bit` does not need a second edit here. The `extract_dir`
+# pattern also requires a digit after `monospace-v`, which is what separates the concrete value in
+# `architecture` from the `$version` template in `autoupdate`.
 update_manifest() {
   local tmp windows_sum=""
   local i
@@ -179,9 +183,9 @@ update_manifest() {
   sed -E \
     -e "s|releases/download/v[0-9][0-9.]*/|releases/download/v${version}/|g" \
     -e "s|monospace-v[0-9][0-9.]*-x86_64-pc-windows-msvc\\.zip|monospace-v${version}-x86_64-pc-windows-msvc.zip|g" \
-    -e "s|^(  \"version\": \")[^\"]*(\")|\1${version}\2|" \
-    -e "s|^(      \"extract_dir\": \"monospace-v)[^\"]*(\")|\1${version}-x86_64-pc-windows-msvc\2|" \
-    -e "s|^(      \"hash\": \")[0-9a-fA-F]*(\")|\1${windows_sum}\2|" \
+    -e "s|^([[:space:]]*\"version\": \")[^\"]*(\")|\1${version}\2|" \
+    -e "s|^([[:space:]]*\"extract_dir\": \"monospace-v)[0-9][0-9.]*(-x86_64-pc-windows-msvc\")|\1${version}\2|" \
+    -e "s|^([[:space:]]*\"hash\": \")[0-9a-fA-F]*(\")|\1${windows_sum}\2|" \
     "${manifest}" >"${tmp}"
   mv "${tmp}" "${manifest}"
 }
