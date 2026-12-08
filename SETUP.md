@@ -163,16 +163,16 @@ Once step 3 works on each platform, add the commands where people look for them.
 
 ## Checklist
 
-- [ ] `node tools/gate.mjs check` passes locally.
-- [ ] The `CI` and `Packages` workflows are green on `main`.
-- [ ] The idempotency command in section 1 leaves both manifests unchanged.
-- [ ] The first commit is on `main` and the tree is clean.
-- [ ] The repository is public and pushed to `andresmoschini/homebrew-tap`.
+- [x] `node tools/gate.mjs check` passes locally.
+- [x] The `CI` and `Packages` workflows are green on `main`.
+- [x] The idempotency command in section 1 leaves both manifests unchanged.
+- [x] The first commit is on `main` and the tree is clean.
+- [x] The repository is public and pushed to `andresmoschini/homebrew-tap`.
 - [ ] `scoop install ./bucket/monospace.json` followed by `monospace` opens the editor.
 - [ ] `brew install andresmoschini/tap/monospace`, `brew test` and `brew audit --strict --online`
       pass on macOS and Linux.
-- [ ] `HOMEBREW_TAP_TOKEN` is set on `andresmoschini/monospace`, with `Contents: Read and write` on
+- [x] `HOMEBREW_TAP_TOKEN` is set on `andresmoschini/monospace`, with `Contents: Read and write` on
       this repository and nothing else.
-- [ ] The `tap` job of section 5 is in `release.yml` and runs the whole gate with `--online`.
-- [ ] A test release updates this repository without a manual pull request.
-- [ ] The install commands are in the main `README.md` and on the landing page.
+- [x] The `tap` job of section 5 is in `release.yml` and runs the whole gate with `--online`.
+- [x] A test release updates this repository without a manual pull request.
+- [x] The install commands are in the main `README.md` and on the landing page.
