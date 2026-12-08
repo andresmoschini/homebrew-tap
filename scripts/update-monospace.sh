@@ -130,8 +130,10 @@ for target in "${targets[@]}"; do
   lookup="${lookup}${target}=${checksum} "
 done
 
-# Rewrites the formula. The version, every asset name and every checksum live on lines of their own
-# in that file, so one pass over the lines keeps the layout and the comments untouched.
+# Rewrites the formula. Every asset name and every checksum live on lines of their own in that file,
+# and the version is inside every asset name, so one pass over the lines keeps the layout and the
+# comments untouched. There is no `version` line to keep in step: Homebrew reads the version from
+# the url, and `brew audit --strict` refuses a line that repeats it.
 update_formula() {
   formula_tmp="$(mktemp)"
   awk -v version="${version}" -v lookup="${lookup}" '
@@ -165,9 +167,6 @@ update_formula() {
       if (current != "" && line ~ /^[[:space:]]*sha256 "/) {
         sub(/sha256 "[0-9a-fA-F]*"/, "sha256 \"" sum[current] "\"", line)
         current = ""
-      }
-      if (line ~ /^[[:space:]]*version "/) {
-        sub(/version "[^"]*"/, "version \"" version "\"", line)
       }
       print line
     }

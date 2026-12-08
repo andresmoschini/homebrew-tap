@@ -1,7 +1,8 @@
 class Monospace < Formula
   desc "Interactive terminal editor for ASCII and Unicode box-drawing diagrams"
   homepage "https://andresmoschini.github.io/monospace/"
-  version "0.1.5"
+  # No `version`: Homebrew reads it from the url, and `brew audit --strict` refuses a version line
+  # that repeats what it can scan. The release tag is the one place the version is written.
   license "MIT"
 
   on_macos do
