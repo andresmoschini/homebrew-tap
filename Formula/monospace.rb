@@ -7,25 +7,25 @@ class Monospace < Formula
 
   on_macos do
     on_arm do
-      url "https://github.com/andresmoschini/monospace/releases/download/v0.1.8/monospace-v0.1.8-aarch64-apple-darwin.tar.gz"
-      sha256 "2edca02b0089c4b0b7db6440bedc32adbab00d83c06d76095d71d3460125c007"
+      url "https://github.com/andresmoschini/monospace/releases/download/v0.1.9/monospace-v0.1.9-aarch64-apple-darwin.tar.gz"
+      sha256 "b85b4cbe449ac7065b6294cbb035e41f6e409158dc2ffccb4f4f830b8cd89660"
     end
 
     on_intel do
-      url "https://github.com/andresmoschini/monospace/releases/download/v0.1.8/monospace-v0.1.8-x86_64-apple-darwin.tar.gz"
-      sha256 "892d3d8dc62b5da698d9b85374bd0bf3874281ea2e5df62435fa3cf9cb8fa3a2"
+      url "https://github.com/andresmoschini/monospace/releases/download/v0.1.9/monospace-v0.1.9-x86_64-apple-darwin.tar.gz"
+      sha256 "0af1de05b512a7296451f89bdb6e3a95e1eee603c1b097fffd6b8130fd0c172d"
     end
   end
 
   on_linux do
     on_arm do
-      url "https://github.com/andresmoschini/monospace/releases/download/v0.1.8/monospace-v0.1.8-aarch64-unknown-linux-gnu.tar.gz"
-      sha256 "efffb506eb286edc717d6460615fabf1df771b736092be0b22d278632f03f042"
+      url "https://github.com/andresmoschini/monospace/releases/download/v0.1.9/monospace-v0.1.9-aarch64-unknown-linux-gnu.tar.gz"
+      sha256 "2a170a796a70fc49e1a4ea7a68aa9e4596fee5f5daec00639ed60e725333eb74"
     end
 
     on_intel do
-      url "https://github.com/andresmoschini/monospace/releases/download/v0.1.8/monospace-v0.1.8-x86_64-unknown-linux-gnu.tar.gz"
-      sha256 "3fdacae0bb3b2f46de0125fc52e1c75e851164426eab56ceaba1676e8387b60e"
+      url "https://github.com/andresmoschini/monospace/releases/download/v0.1.9/monospace-v0.1.9-x86_64-unknown-linux-gnu.tar.gz"
+      sha256 "cb31188391603b628fdee56c6453ce4f06c69addf306879bd8f7dad4cf76bf0c"
     end
   end
 
