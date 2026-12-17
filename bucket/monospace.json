@@ -1,13 +1,13 @@
 {
-  "version": "0.1.10",
+  "version": "0.1.11",
   "description": "Interactive terminal editor for ASCII and Unicode box-drawing diagrams",
   "homepage": "https://andresmoschini.github.io/monospace/",
   "license": "MIT",
   "architecture": {
     "64bit": {
-      "url": "https://github.com/andresmoschini/monospace/releases/download/v0.1.10/monospace-v0.1.10-x86_64-pc-windows-msvc.zip",
-      "hash": "3d6a6d9f5ddbd729a06ec2d5f82f1dbfb0c00c3dc59cc31eb7ce85c6d85143a4",
-      "extract_dir": "monospace-v0.1.10-x86_64-pc-windows-msvc"
+      "url": "https://github.com/andresmoschini/monospace/releases/download/v0.1.11/monospace-v0.1.11-x86_64-pc-windows-msvc.zip",
+      "hash": "fd938fbed2f1d1c4830a2d4aba96a9cac62764c4bb8154061e15ca0c0bf7b6e6",
+      "extract_dir": "monospace-v0.1.11-x86_64-pc-windows-msvc"
     }
   },
   "bin": "monospace.exe",
